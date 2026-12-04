@@ -1,0 +1,55 @@
+:root {
+    --surface-bg: oklch(0.985 0.004 195);
+    --surface-card: oklch(1 0 0);
+    --surface-border: oklch(0.91 0.012 205);
+    --brand-primary: oklch(0.46 0.11 192);
+    --brand-primary-hover: oklch(0.40 0.11 192);
+    --text-main: oklch(0.22 0.02 220);
+}
+
+html,
+body {
+    min-height: 100dvh;
+    font-family: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+    background-color: var(--surface-bg);
+    color: var(--text-main);
+    overflow-x: clip;
+}
+
+h1,
+h2,
+h3,
+.display-6 {
+    line-height: 1.25;
+    text-wrap: balance;
+}
+
+p {
+    text-wrap: pretty;
+}
+
+.site-header,
+.site-footer,
+.surface-card {
+    background-color: var(--surface-card);
+    border-color: var(--surface-border);
+}
+
+.surface-card {
+    border: 1px solid var(--surface-border);
+    border-radius: 0.75rem;
+}
+
+.navbar-brand {
+    color: var(--brand-primary);
+    letter-spacing: -0.02em;
+}
+
+.tracking-label {
+    color: var(--brand-primary);
+    letter-spacing: 0.06em;
+}
+
+.tabular-nums {
+    font-variant-numeric: tabular-nums;
+}

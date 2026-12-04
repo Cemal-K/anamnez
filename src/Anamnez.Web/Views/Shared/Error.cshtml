@@ -1,0 +1,15 @@
+@model ErrorViewModel
+@{
+    ViewData["Title"] = "Hata";
+}
+
+<div class="surface-card p-4 my-4">
+    <h1 class="h4 fw-bold text-danger mb-2">İstek işlenirken bir hata oluştu.</h1>
+    <p class="text-secondary mb-3">Lütfen işlemi tekrar deneyin veya sistem yöneticisiyle iletişime geçin.</p>
+    @if (Model.ShowRequestId)
+    {
+        <p class="small text-secondary mb-0">
+            <strong>İstek Kimliği:</strong> <code class="tabular-nums">@Model.RequestId</code>
+        </p>
+    }
+</div>
