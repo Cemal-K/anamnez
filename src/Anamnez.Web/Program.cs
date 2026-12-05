@@ -1,10 +1,18 @@
 using System.Globalization;
+using Anamnez.Web.Data;
 using Anamnez.Web.Mcp;
 using Anamnez.Web.Services.Implementations;
 using Anamnez.Web.Services.Interfaces;
 using Microsoft.AspNetCore.Localization;
+using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
+
+var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
+    ?? "Data Source=anamnez.db";
+
+builder.Services.AddDbContext<ApplicationDbContext>(options =>
+    options.UseSqlite(connectionString));
 
 builder.Services.AddControllersWithViews();
 builder.Services.AddHttpContextAccessor();
