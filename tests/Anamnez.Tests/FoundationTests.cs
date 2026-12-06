@@ -6,6 +6,7 @@ using Anamnez.Web.Domain.Enums;
 using Anamnez.Web.DTOs.Common;
 using Anamnez.Web.Services.Implementations;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using Xunit;
 
 namespace Anamnez.Tests;
@@ -56,12 +57,20 @@ public sealed class FoundationTests
     }
 
     [Fact]
-    public void Controllers_ReturnViewResultsAndCarryAdminAreaAttribute()
+    public async Task Controllers_ReturnViewResultsAndCarryAdminAreaAttribute()
     {
-        using var home = new HomeController();
+        await using var connection = new Microsoft.Data.Sqlite.SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        var options = new Microsoft.EntityFrameworkCore.DbContextOptionsBuilder<Anamnez.Web.Data.ApplicationDbContext>()
+            .UseSqlite(connection)
+            .Options;
+        await using var db = new Anamnez.Web.Data.ApplicationDbContext(options);
+        await db.Database.EnsureCreatedAsync();
+
+        using var home = new HomeController(db);
         using var adminDashboard = new DashboardController();
 
-        var homeResult = home.Index();
+        var homeResult = await home.Index(CancellationToken.None);
         var adminResult = adminDashboard.Index();
         var areaAttr = typeof(DashboardController).GetCustomAttribute<AreaAttribute>();
 

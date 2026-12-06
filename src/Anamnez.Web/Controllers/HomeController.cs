@@ -1,15 +1,32 @@
 using System.Diagnostics;
+using Anamnez.Web.Data;
 using Anamnez.Web.ViewModels;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 
 namespace Anamnez.Web.Controllers;
 
 public sealed class HomeController : Controller
 {
-    [HttpGet]
-    public IActionResult Index()
+    private readonly ApplicationDbContext _db;
+
+    public HomeController(ApplicationDbContext db)
     {
-        return View();
+        _db = db;
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> Index(CancellationToken cancellationToken)
+    {
+        var clinics = await _db.Clinics
+            .AsNoTracking()
+            .Where(c => c.IsActive)
+            .Include(c => c.Services.Where(s => s.IsActive))
+            .Include(c => c.Veterinarians.Where(v => v.IsActive))
+            .OrderBy(c => c.Name)
+            .ToListAsync(cancellationToken);
+
+        return View(clinics);
     }
 
     [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]

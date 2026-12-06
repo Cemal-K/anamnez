@@ -1,0 +1,56 @@
+@model LoginViewModel
+@{
+    ViewData["Title"] = "Giriş Yap";
+}
+
+<div class="row justify-content-center py-3">
+    <div class="col-md-7 col-lg-5">
+        <div class="surface-card p-4 mb-3">
+            <h1 class="h4 fw-bold mb-1">Sisteme Giriş Yap</h1>
+            <p class="small text-secondary mb-4">Klinik yönetimi, hekim paneli veya hayvan sahibi işlemleri için oturum açın.</p>
+
+            <form asp-action="Login" method="post" novalidate>
+                <input type="hidden" asp-for="ReturnUrl" />
+                <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2 small"></div>
+
+                <div class="mb-3">
+                    <label asp-for="Email" class="form-label fw-medium"></label>
+                    <input asp-for="Email" class="form-control" autocomplete="username" placeholder="ornek@sakarya.edu.tr" />
+                    <span asp-validation-for="Email" class="text-danger small"></span>
+                </div>
+
+                <div class="mb-3">
+                    <label asp-for="Password" class="form-label fw-medium"></label>
+                    <input asp-for="Password" class="form-control" autocomplete="current-password" />
+                    <span asp-validation-for="Password" class="text-danger small"></span>
+                </div>
+
+                <div class="form-check mb-3">
+                    <input asp-for="RememberMe" class="form-check-input" />
+                    <label asp-for="RememberMe" class="form-check-label small"></label>
+                </div>
+
+                <button type="submit" class="btn btn-brand w-100 fw-semibold">Giriş Yap</button>
+            </form>
+
+            <hr class="my-3" />
+            <p class="small text-secondary mb-0 text-center">
+                Henüz hesabınız yok mu?
+                <a asp-action="Register" class="fw-semibold text-decoration-none">Hayvan Sahibi Olarak Üye Olun</a>
+            </p>
+        </div>
+
+        <div class="surface-card p-3 small text-secondary">
+            <div class="fw-semibold text-dark mb-2">Demo ve Test Hesapları</div>
+            <div class="d-grid gap-1 tabular-nums">
+                <div><strong>Admin:</strong> <code>b241210047@sakarya.edu.tr</code> / <code>sau</code></div>
+                <div><strong>Veteriner:</strong> <code>elif.yilmaz@anamnez.local</code> / <code>vet123</code></div>
+                <div><strong>Üye (Pamuk):</strong> <code>ahmet.demir@ornek.com</code> / <code>uye123</code></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

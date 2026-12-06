@@ -1,0 +1,74 @@
+@model ProfileViewModel
+@{
+    ViewData["Title"] = "Profil ve MCP Erişimi";
+}
+
+<div class="row g-4 py-2">
+    <div class="col-lg-5">
+        <div class="surface-card p-4 h-100">
+            <h1 class="h5 fw-bold mb-3">Hesap Bilgilerim</h1>
+            <dl class="row mb-0 small">
+                <dt class="col-sm-4 text-secondary">Ad Soyad</dt>
+                <dd class="col-sm-8 fw-medium">@Model.FullName</dd>
+
+                <dt class="col-sm-4 text-secondary">E-posta</dt>
+                <dd class="col-sm-8 tabular-nums">@Model.Email</dd>
+
+                <dt class="col-sm-4 text-secondary mb-0">Roller</dt>
+                <dd class="col-sm-8 mb-0">
+                    @foreach (var role in Model.Roles)
+                    {
+                        <span class="badge text-bg-secondary me-1">@role</span>
+                    }
+                </dd>
+            </dl>
+        </div>
+    </div>
+
+    <div class="col-lg-7">
+        <div class="surface-card p-4 h-100">
+            <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                <div>
+                    <h2 class="h5 fw-bold mb-1">Yapay Zeka Asistanı (MCP) Erişim Anahtarı</h2>
+                    <p class="small text-secondary mb-0">
+                        MCP Inspector, Claude Desktop veya VS Code üzerinden kendi evcil hayvanlarınızı sorgulamak ve randevu oluşturmak için kişisel anahtarınızı kullanın.
+                    </p>
+                </div>
+            </div>
+
+            @if (!string.IsNullOrEmpty(Model.NewlyGeneratedToken))
+            {
+                <div class="alert alert-success my-3">
+                    <div class="fw-semibold small mb-1">Yeni Kişisel MCP Anahtarınız (Yalnızca bir kez gösterilir):</div>
+                    <code class="d-block p-2 bg-white border rounded user-select-all tabular-nums">@Model.NewlyGeneratedToken</code>
+                </div>
+            }
+            else if (!string.IsNullOrEmpty(Model.McpTokenHint))
+            {
+                <p class="small my-3">
+                    Aktif Anahtar Özeti: <code class="tabular-nums">@Model.McpTokenHint</code>
+                    @if (Model.McpTokenCreatedAtUtc.HasValue)
+                    {
+                        <span class="text-secondary tabular-nums">(@Model.McpTokenCreatedAtUtc.Value.ToLocalTime().ToString("dd.MM.yyyy HH:mm"))</span>
+                    }
+                </p>
+            }
+            else
+            {
+                <p class="small text-secondary my-3">Henüz oluşturulmuş bir MCP erişim anahtarınız bulunmuyor.</p>
+            }
+
+            <form asp-action="GenerateMcpToken" method="post" class="mb-3">
+                <button type="submit" class="btn btn-brand btn-sm fw-semibold">
+                    @(string.IsNullOrEmpty(Model.McpTokenHint) ? "Kişisel MCP Anahtarı Üret" : "Anahtarı Yenile (Eskisini İptal Eder)")
+                </button>
+            </form>
+
+            <div class="small">
+                <div class="fw-semibold mb-1">MCP Sunucu Bağlantı Bilgileri (Streamable HTTP):</div>
+                <pre class="bg-light border rounded p-2 mb-0 small tabular-nums"><code>URL: @Model.McpEndpointUrl
+Header: Authorization: Bearer @(Model.NewlyGeneratedToken ?? "<kisisel_mcp_anahtariniz>")</code></pre>
+            </div>
+        </div>
+    </div>
+</div>

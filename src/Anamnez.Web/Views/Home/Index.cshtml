@@ -1,9 +1,10 @@
+@model IReadOnlyList<Clinic>
 @{
     ViewData["Title"] = "Ana Sayfa";
 }
 
-<section class="py-4">
-    <div class="row align-items-center g-4">
+<section class="py-3">
+    <div class="row align-items-center g-4 mb-4">
         <div class="col-lg-7">
             <p class="small fw-semibold tracking-label mb-2">VETERİNER KLİNİK YÖNETİMİ</p>
             <h1 class="display-6 fw-bold mb-3">Randevu, Muayene ve Aşı Takibi Tek Kayıt Defterinde</h1>
@@ -11,10 +12,32 @@
                 Klinik çalışma saatlerini, hekim uzmanlıklarını, evcil hayvan aşı takvimlerini ve hasta randevularını
                 tek servis katmanı üzerinden yönetin.
             </p>
+            <div class="d-flex flex-wrap gap-2">
+                @if (User.Identity?.IsAuthenticated == true)
+                {
+                    if (User.IsInRole(RoleNames.Admin))
+                    {
+                        <a asp-area="Admin" asp-controller="Dashboard" asp-action="Index" class="btn btn-brand fw-semibold">Yönetim Paneline Git</a>
+                    }
+                    else if (User.IsInRole(RoleNames.Veterinarian))
+                    {
+                        <a asp-controller="Account" asp-action="Profile" class="btn btn-brand fw-semibold">Hekim Hesabım</a>
+                    }
+                    else
+                    {
+                        <a asp-controller="Account" asp-action="Profile" class="btn btn-brand fw-semibold">Hesabım ve MCP Anahtarım</a>
+                    }
+                }
+                else
+                {
+                    <a asp-controller="Account" asp-action="Register" class="btn btn-brand fw-semibold">Hayvan Sahibi Olarak Üye Ol</a>
+                    <a asp-controller="Account" asp-action="Login" class="btn btn-outline-secondary fw-semibold">Giriş Yap</a>
+                }
+            </div>
         </div>
         <div class="col-lg-5">
             <div class="surface-card p-4">
-                <h2 class="h6 fw-semibold mb-3">Sistem Modülleri</h2>
+                <h2 class="h6 fw-semibold mb-3">Sistem Yetenekleri</h2>
                 <ul class="list-unstyled mb-0 d-grid gap-2 small text-secondary">
                     <li class="d-flex justify-content-between border-bottom pb-2">
                         <span class="text-dark fw-medium">Klinik ve Hizmet Tanımları</span>
@@ -30,10 +53,47 @@
                     </li>
                     <li class="d-flex justify-content-between">
                         <span class="text-dark fw-medium">REST API ve MCP Sunucusu</span>
-                        <span>Yetkili Erişim</span>
+                        <span>Kişisel Anahtar</span>
                     </li>
                 </ul>
             </div>
         </div>
     </div>
+
+    @if (Model.Count > 0)
+    {
+        <h2 class="h5 fw-bold mb-3">Aktif Kliniklerimiz ve Hizmetler</h2>
+        <div class="row g-3">
+            @foreach (var clinic in Model)
+            {
+                <div class="col-md-6">
+                    <div class="surface-card p-4 h-100">
+                        <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                            <h3 class="h6 fw-bold mb-0">@clinic.Name</h3>
+                            <span class="badge text-bg-light border tabular-nums">
+                                @clinic.OpeningTime.ToString("HH:mm") - @clinic.ClosingTime.ToString("HH:mm")
+                            </span>
+                        </div>
+                        <p class="small text-secondary mb-2">@clinic.Address · <span class="tabular-nums">@clinic.Phone</span></p>
+                        @if (!string.IsNullOrWhiteSpace(clinic.Description))
+                        {
+                            <p class="small mb-3">@clinic.Description</p>
+                        }
+                        <div class="small text-secondary mb-2">
+                            <strong class="text-dark">Görevli Hekimler (@clinic.Veterinarians.Count):</strong>
+                            @string.Join(", ", clinic.Veterinarians.Select(v => $"{v.Title} {v.FullName}"))
+                        </div>
+                        <div class="d-flex flex-wrap gap-1">
+                            @foreach (var svc in clinic.Services.OrderBy(s => s.Name))
+                            {
+                                <span class="badge bg-body-tertiary text-dark border fw-normal tabular-nums">
+                                    @svc.Name (@svc.DurationMinutes dk · @svc.Price.ToString("N0") TL)
+                                </span>
+                            }
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    }
 </section>

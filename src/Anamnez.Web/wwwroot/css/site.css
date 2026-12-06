@@ -2,8 +2,8 @@
     --surface-bg: oklch(0.985 0.004 195);
     --surface-card: oklch(1 0 0);
     --surface-border: oklch(0.91 0.012 205);
-    --brand-primary: oklch(0.46 0.11 192);
-    --brand-primary-hover: oklch(0.40 0.11 192);
+    --brand-primary: oklch(0.45 0.11 192);
+    --brand-primary-hover: oklch(0.39 0.11 192);
     --text-main: oklch(0.22 0.02 220);
 }
 
@@ -48,6 +48,19 @@ p {
 .tracking-label {
     color: var(--brand-primary);
     letter-spacing: 0.06em;
+}
+
+.btn-brand {
+    background-color: var(--brand-primary);
+    border-color: var(--brand-primary);
+    color: #ffffff;
+}
+
+.btn-brand:hover,
+.btn-brand:focus-visible {
+    background-color: var(--brand-primary-hover);
+    border-color: var(--brand-primary-hover);
+    color: #ffffff;
 }
 
 .tabular-nums {

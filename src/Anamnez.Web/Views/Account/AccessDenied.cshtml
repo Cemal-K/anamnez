@@ -1,0 +1,16 @@
+@{
+    ViewData["Title"] = "Erişim Engellendi";
+}
+
+<div class="row justify-content-center py-4">
+    <div class="col-lg-6">
+        <div class="surface-card p-4 border-danger-subtle">
+            <p class="small fw-semibold text-danger mb-1">HTTP 403 · YETKİSİZ ERİŞİM</p>
+            <h1 class="h4 fw-bold mb-2">Bu Kayda veya Sayfaya Erişim Yetkiniz Bulunmuyor</h1>
+            <p class="text-secondary mb-3">
+                Yalnızca kendi hesabınıza tanımlı evcil hayvanlara, randevulara ve rolünüze açık yönetim ekranlarına erişebilirsiniz.
+            </p>
+            <a asp-controller="Home" asp-action="Index" class="btn btn-outline-secondary btn-sm">Ana Sayfaya Dön</a>
+        </div>
+    </div>
+</div>
