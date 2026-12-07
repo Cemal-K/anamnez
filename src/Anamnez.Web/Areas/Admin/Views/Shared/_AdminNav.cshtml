@@ -1,0 +1,17 @@
+@{
+    var currentCtrl = ViewContext.RouteData.Values["controller"]?.ToString() ?? "";
+}
+<div class="surface-card p-2 mb-4 d-flex flex-wrap gap-1">
+    <a asp-area="Admin" asp-controller="Dashboard" asp-action="Index"
+       class="btn btn-sm @(currentCtrl == "Dashboard" ? "btn-brand" : "btn-light")">Genel Özet</a>
+    <a asp-area="Admin" asp-controller="Clinics" asp-action="Index"
+       class="btn btn-sm @(currentCtrl == "Clinics" ? "btn-brand" : "btn-light")">Klinikler</a>
+    <a asp-area="Admin" asp-controller="Services" asp-action="Index"
+       class="btn btn-sm @(currentCtrl == "Services" ? "btn-brand" : "btn-light")">Hizmetler</a>
+    <a asp-area="Admin" asp-controller="Veterinarians" asp-action="Index"
+       class="btn btn-sm @(currentCtrl == "Veterinarians" ? "btn-brand" : "btn-light")">Veteriner Hekimler</a>
+    <a asp-area="Admin" asp-controller="Vaccinations" asp-action="Index"
+       class="btn btn-sm @(currentCtrl == "Vaccinations" ? "btn-brand" : "btn-light")">Aşı Kayıtları</a>
+    <a asp-area="Admin" asp-controller="Appointments" asp-action="Index"
+       class="btn btn-sm @(currentCtrl == "Appointments" ? "btn-brand" : "btn-light")">Randevu Yönetimi</a>
+</div>

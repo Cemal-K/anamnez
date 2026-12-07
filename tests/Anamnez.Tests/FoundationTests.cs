@@ -68,10 +68,10 @@ public sealed class FoundationTests
         await db.Database.EnsureCreatedAsync();
 
         using var home = new HomeController(db);
-        using var adminDashboard = new DashboardController();
+        using var adminDashboard = new DashboardController(db);
 
         var homeResult = await home.Index(CancellationToken.None);
-        var adminResult = adminDashboard.Index();
+        var adminResult = await adminDashboard.Index(CancellationToken.None);
         var areaAttr = typeof(DashboardController).GetCustomAttribute<AreaAttribute>();
 
         Assert.IsType<ViewResult>(homeResult);

@@ -1,0 +1,159 @@
+@model VeterinarianFormViewModel
+@{
+    var isEdit = Model.Id > 0;
+    ViewData["Title"] = isEdit ? "Veteriner Hekim Düzenle" : "Yeni Veteriner Hekim Tanımla";
+    var allServices = ViewBag.AllServices as IReadOnlyList<ServiceItem> ?? Array.Empty<ServiceItem>();
+}
+
+<partial name="_AdminNav" />
+
+<form asp-action="@(isEdit ? "Edit" : "Create")" asp-route-id="@(isEdit ? Model.Id : null)" method="post" novalidate>
+    <input type="hidden" asp-for="Id" />
+    <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2 small"></div>
+
+    <div class="row g-4">
+        <div class="col-lg-6">
+            <div class="surface-card p-4 h-100">
+                <h1 class="h5 fw-bold mb-3">@ViewData["Title"]</h1>
+
+                <div class="mb-3">
+                    <label asp-for="ClinicId" class="form-label fw-medium"></label>
+                    <select asp-for="ClinicId" asp-items="ViewBag.Clinics" class="form-select" id="clinicSelect"></select>
+                    <span asp-validation-for="ClinicId" class="text-danger small"></span>
+                </div>
+
+                <div class="row g-3 mb-3">
+                    <div class="col-md-4">
+                        <label asp-for="Title" class="form-label fw-medium"></label>
+                        <input asp-for="Title" class="form-control" />
+                        <span asp-validation-for="Title" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-8">
+                        <label asp-for="FullName" class="form-label fw-medium"></label>
+                        <input asp-for="FullName" class="form-control" />
+                        <span asp-validation-for="FullName" class="text-danger small"></span>
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    <label asp-for="Specialties" class="form-label fw-medium"></label>
+                    <input asp-for="Specialties" class="form-control" placeholder="Küçük Hayvan, Cerrahi, Dermatoloji..." />
+                    <span asp-validation-for="Specialties" class="text-danger small"></span>
+                </div>
+
+                <div class="mb-3">
+                    <label asp-for="Phone" class="form-label fw-medium"></label>
+                    <input asp-for="Phone" class="form-control" />
+                    <span asp-validation-for="Phone" class="text-danger small"></span>
+                </div>
+
+                <div class="mb-3">
+                    <label asp-for="Biography" class="form-label fw-medium"></label>
+                    <textarea asp-for="Biography" rows="2" class="form-control"></textarea>
+                    <span asp-validation-for="Biography" class="text-danger small"></span>
+                </div>
+
+                @if (!isEdit)
+                {
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-7">
+                            <label asp-for="AccountEmail" class="form-label fw-medium"></label>
+                            <input asp-for="AccountEmail" class="form-control" placeholder="hekim@anamnez.local" />
+                            <span asp-validation-for="AccountEmail" class="text-danger small"></span>
+                        </div>
+                        <div class="col-md-5">
+                            <label asp-for="AccountPassword" class="form-label fw-medium"></label>
+                            <input asp-for="AccountPassword" class="form-control" placeholder="Varsayılan: vet123" />
+                        </div>
+                    </div>
+                }
+
+                <div class="form-check mb-3">
+                    <input asp-for="IsActive" class="form-check-input" />
+                    <label asp-for="IsActive" class="form-check-label"></label>
+                </div>
+
+                <hr />
+                <h2 class="h6 fw-bold mb-2">Verebildiği Hizmetler</h2>
+                <p class="small text-secondary mb-2">Seçilen kliniğe ait hizmetlerden hekimin uygulayabildiklerini işaretleyin:</p>
+                <div class="d-grid gap-1">
+                    @foreach (var svc in allServices)
+                    {
+                        var isChecked = Model.SelectedServiceIds.Contains(svc.Id);
+                        <div class="form-check service-option" data-clinic-id="@svc.ClinicId">
+                            <input class="form-check-input" type="checkbox" name="SelectedServiceIds" value="@svc.Id" id="svc_@svc.Id" @(isChecked ? "checked" : null) />
+                            <label class="form-check-label small" for="svc_@svc.Id">
+                                <strong>@svc.Name</strong> <span class="text-secondary">(@svc.Clinic?.Name · @svc.DurationMinutes dk · @svc.Price.ToString("N0") TL)</span>
+                            </label>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-6">
+            <div class="surface-card p-4 h-100">
+                <h2 class="h5 fw-bold mb-2">Haftalık Müsaitlik Saatleri</h2>
+                <p class="small text-secondary mb-3">Hayvan sahipleri yalnızca açık olan gün ve saat aralıklarına randevu oluşturabilir.</p>
+
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Gün</th>
+                                <th>Açık</th>
+                                <th>Başlangıç</th>
+                                <th>Bitiş</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @for (var i = 0; i < Model.AvailabilityDays.Count; i++)
+                            {
+                                <tr>
+                                    <td class="fw-medium small">
+                                        <input type="hidden" asp-for="AvailabilityDays[i].DayOfWeek" />
+                                        <input type="hidden" asp-for="AvailabilityDays[i].DayLabel" />
+                                        @Model.AvailabilityDays[i].DayLabel
+                                    </td>
+                                    <td>
+                                        <input asp-for="AvailabilityDays[i].IsAvailable" class="form-check-input" />
+                                    </td>
+                                    <td>
+                                        <input asp-for="AvailabilityDays[i].StartTime" type="time" class="form-control form-control-sm tabular-nums" />
+                                    </td>
+                                    <td>
+                                        <input asp-for="AvailabilityDays[i].EndTime" type="time" class="form-control form-control-sm tabular-nums" />
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="d-flex gap-2 mt-4">
+                    <button type="submit" class="btn btn-brand fw-semibold">Hekim Kaydını Kaydet</button>
+                    <a asp-action="Index" class="btn btn-outline-secondary">İptal</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</form>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script>
+        (function () {
+            const select = document.getElementById('clinicSelect');
+            if (!select) return;
+            function filterServices() {
+                const cid = select.value;
+                document.querySelectorAll('.service-option').forEach(el => {
+                    const match = el.getAttribute('data-clinic-id') === cid;
+                    el.style.display = match ? '' : 'none';
+                });
+            }
+            select.addEventListener('change', filterServices);
+            filterServices();
+        })();
+    </script>
+}

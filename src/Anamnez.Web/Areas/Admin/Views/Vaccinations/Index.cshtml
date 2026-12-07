@@ -1,0 +1,68 @@
+@model IReadOnlyList<VaccinationRecord>
+@{
+    ViewData["Title"] = "Aşı Kayıtları Yönetimi";
+    var today = DateOnly.FromDateTime(DateTime.Now);
+}
+
+<partial name="_AdminNav" />
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h1 class="h4 fw-bold mb-0">Evcil Hayvan Aşı Kayıtları</h1>
+    <a asp-action="Create" class="btn btn-brand btn-sm fw-semibold">Yeni Aşı Kaydı Ekle</a>
+</div>
+
+<div class="surface-card p-3">
+    <div class="table-responsive">
+        <table class="table align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>Hayvan (Sahibi)</th>
+                    <th>Aşı Adı</th>
+                    <th>Uygulama Tarihi</th>
+                    <th>Sonraki Doz</th>
+                    <th>Hekim</th>
+                    <th class="text-end">İşlemler</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var r in Model)
+                {
+                    <tr>
+                        <td>
+                            <span class="fw-semibold">@r.Pet?.Name</span>
+                            <span class="small text-secondary">(@r.Pet?.Owner?.FullName)</span>
+                        </td>
+                        <td>
+                            <div class="fw-medium">@r.VaccineName</div>
+                            @if (!string.IsNullOrWhiteSpace(r.BatchNumber))
+                            {
+                                <div class="small text-secondary tabular-nums">Seri: @r.BatchNumber</div>
+                            }
+                        </td>
+                        <td class="tabular-nums small">@r.AdministeredDate.ToString("dd.MM.yyyy")</td>
+                        <td class="tabular-nums small">
+                            @if (r.NextDueDate.HasValue)
+                            {
+                                var days = r.NextDueDate.Value.DayNumber - today.DayNumber;
+                                var badge = days < 0 ? "text-bg-danger" : (days <= 14 ? "text-bg-warning" : "text-bg-success");
+                                <span class="badge @badge">@r.NextDueDate.Value.ToString("dd.MM.yyyy")</span>
+                            }
+                            else
+                            {
+                                <span class="text-secondary">Tek Doz</span>
+                            }
+                        </td>
+                        <td class="small">@(r.Veterinarian?.FullName ?? "-")</td>
+                        <td class="text-end">
+                            <a asp-action="Edit" asp-route-id="@r.Id" class="btn btn-outline-secondary btn-sm">Düzenle</a>
+                            <form asp-action="Delete" asp-route-id="@r.Id" method="post" class="d-inline"
+                                  onsubmit="return confirm('Bu aşı kaydını silmek istediğinize emin misiniz?');">
+                                <button type="submit" class="btn btn-outline-danger btn-sm">Sil</button>
+                            </form>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

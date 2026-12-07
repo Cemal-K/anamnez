@@ -1,8 +1,86 @@
+@model AdminDashboardViewModel
 @{
     ViewData["Title"] = "Yönetim Paneli";
 }
 
-<div class="py-3">
-    <h1 class="h3 fw-bold mb-2">Klinik Yönetim Paneli</h1>
-    <p class="text-secondary mb-0">Klinikler, hizmetler, veteriner hekimler ve randevu onay süreçleri bu panel üzerinden yönetilir.</p>
+<partial name="_AdminNav" />
+
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3">
+    <div>
+        <h1 class="h4 fw-bold mb-1">Klinik Yönetim Özeti</h1>
+        <p class="small text-secondary mb-0">Klinikler, hizmetler, hekim kadrosu ve randevu cirosu anlık özeti.</p>
+    </div>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-6 col-lg-2">
+        <div class="surface-card p-3 h-100">
+            <div class="small text-secondary">Klinikler</div>
+            <div class="h4 fw-bold mb-0 tabular-nums">@Model.ClinicCount</div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-2">
+        <div class="surface-card p-3 h-100">
+            <div class="small text-secondary">Hizmetler</div>
+            <div class="h4 fw-bold mb-0 tabular-nums">@Model.ServiceCount</div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-2">
+        <div class="surface-card p-3 h-100">
+            <div class="small text-secondary">Hekimler</div>
+            <div class="h4 fw-bold mb-0 tabular-nums">@Model.VeterinarianCount</div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-2">
+        <div class="surface-card p-3 h-100">
+            <div class="small text-secondary">Kayıtlı Hayvan</div>
+            <div class="h4 fw-bold mb-0 tabular-nums">@Model.PetCount</div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-2">
+        <div class="surface-card p-3 h-100">
+            <div class="small text-secondary">Onay Bekleyen</div>
+            <div class="h4 fw-bold text-warning-emphasis mb-0 tabular-nums">@Model.PendingAppointmentCount</div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-2">
+        <div class="surface-card p-3 h-100">
+            <div class="small text-secondary">Tamamlanan Ciro</div>
+            <div class="h5 fw-bold text-success mb-0 tabular-nums">@Model.CompletedRevenue.ToString("N2") TL</div>
+        </div>
+    </div>
+</div>
+
+<div class="surface-card p-3">
+    <h2 class="h6 fw-bold mb-3">Son Randevu Kayıtları</h2>
+    <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>Tarih / Saat</th>
+                    <th>Hayvan (Sahibi)</th>
+                    <th>Klinik / Hizmet</th>
+                    <th>Hekim</th>
+                    <th class="text-end">Ücret</th>
+                    <th>Durum</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var item in Model.RecentAppointments)
+                {
+                    <tr>
+                        <td class="tabular-nums small">@item.StartAt.ToString("dd.MM.yyyy HH:mm")</td>
+                        <td>
+                            <span class="fw-medium">@item.Pet?.Name</span>
+                            <span class="small text-secondary">(@item.Pet?.Owner?.FullName)</span>
+                        </td>
+                        <td class="small">@item.Clinic?.Name · @item.ServiceItem?.Name</td>
+                        <td class="small">@item.Veterinarian?.FullName</td>
+                        <td class="text-end tabular-nums small">@item.Price.ToString("N2") TL</td>
+                        <td><span class="badge text-bg-secondary">@item.Status</span></td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
 </div>
