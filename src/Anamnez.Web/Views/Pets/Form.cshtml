@@ -1,0 +1,71 @@
+@model Pet
+@{
+    var isEdit = Model.Id > 0;
+    ViewData["Title"] = isEdit ? "Evcil Hayvan Bilgilerini Düzenle" : "Yeni Evcil Hayvan Kaydet";
+}
+
+<div class="row justify-content-center">
+    <div class="col-lg-7">
+        <div class="surface-card p-4">
+            <h1 class="h5 fw-bold mb-3">@ViewData["Title"]</h1>
+
+            <form asp-action="@(isEdit ? "Edit" : "Create")" asp-route-id="@(isEdit ? Model.Id : null)" method="post" novalidate>
+                <input type="hidden" asp-for="Id" />
+                <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2 small"></div>
+
+                <div class="mb-3">
+                    <label asp-for="Name" class="form-label fw-medium"></label>
+                    <input asp-for="Name" class="form-control" placeholder="Pamuk, Cesur..." />
+                    <span asp-validation-for="Name" class="text-danger small"></span>
+                </div>
+
+                <div class="row g-3 mb-3">
+                    <div class="col-md-6">
+                        <label asp-for="Species" class="form-label fw-medium"></label>
+                        <input asp-for="Species" class="form-control" placeholder="Kedi, Köpek, Kuş, Tavşan..." />
+                        <span asp-validation-for="Species" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-6">
+                        <label asp-for="Breed" class="form-label fw-medium"></label>
+                        <input asp-for="Breed" class="form-control" placeholder="Tekir, Golden Retriever..." />
+                        <span asp-validation-for="Breed" class="text-danger small"></span>
+                    </div>
+                </div>
+
+                <div class="row g-3 mb-3">
+                    <div class="col-md-6">
+                        <label asp-for="BirthDate" class="form-label fw-medium"></label>
+                        <input asp-for="BirthDate" type="date" class="form-control tabular-nums" />
+                        <span asp-validation-for="BirthDate" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-6">
+                        <label asp-for="WeightKg" class="form-label fw-medium"></label>
+                        <input asp-for="WeightKg" type="number" step="0.05" min="0.05" max="250" class="form-control tabular-nums" />
+                        <span asp-validation-for="WeightKg" class="text-danger small"></span>
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    <label asp-for="PhotoUrl" class="form-label fw-medium"></label>
+                    <input asp-for="PhotoUrl" class="form-control" placeholder="İsteğe bağlı görsel bağlantısı" />
+                    <span asp-validation-for="PhotoUrl" class="text-danger small"></span>
+                </div>
+
+                <div class="mb-4">
+                    <label asp-for="Notes" class="form-label fw-medium"></label>
+                    <textarea asp-for="Notes" rows="2" class="form-control" placeholder="Alerji, kronik durum veya beslenme notu"></textarea>
+                    <span asp-validation-for="Notes" class="text-danger small"></span>
+                </div>
+
+                <div class="d-flex gap-2">
+                    <button type="submit" class="btn btn-brand fw-semibold">Kaydet</button>
+                    <a asp-action="Index" class="btn btn-outline-secondary">İptal</a>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

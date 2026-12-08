@@ -25,6 +25,12 @@
                         <li class="nav-item">
                             <a class="nav-link" asp-area="" asp-controller="Home" asp-action="Index">Ana Sayfa</a>
                         </li>
+                        @if (User.Identity?.IsAuthenticated == true && (User.IsInRole(RoleNames.Member) || User.IsInRole(RoleNames.Admin)))
+                        {
+                            <li class="nav-item">
+                                <a class="nav-link" asp-area="" asp-controller="Pets" asp-action="Index">Evcil Hayvanlarım</a>
+                            </li>
+                        }
                         @if (User.Identity?.IsAuthenticated == true && User.IsInRole(RoleNames.Admin))
                         {
                             <li class="nav-item">

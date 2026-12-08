@@ -1,0 +1,118 @@
+@model PetDetailDto
+@{
+    ViewData["Title"] = $"{Model.Name} - Aşı ve Muayene Karnesi";
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+        <a asp-action="Index" class="small text-decoration-none text-secondary">Evcil Hayvanlarıma Dön</a>
+        <h1 class="h4 fw-bold mb-0 mt-1">@Model.Name <span class="fs-6 fw-normal text-secondary">(@Model.Species · @Model.Breed)</span></h1>
+    </div>
+    <div class="d-flex gap-2">
+        <a asp-action="Edit" asp-route-id="@Model.Id" class="btn btn-outline-secondary btn-sm">Bilgileri Düzenle</a>
+        <form asp-action="Delete" asp-route-id="@Model.Id" method="post" class="d-inline"
+              onsubmit="return confirm('Bu evcil hayvan kaydını silmek istediğinize emin misiniz?');">
+            <button type="submit" class="btn btn-outline-danger btn-sm">Sil</button>
+        </form>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-4">
+        <div class="surface-card p-4 h-100">
+            <h2 class="h6 fw-bold mb-3">Kimlik Özeti</h2>
+            <dl class="row small mb-0 tabular-nums">
+                <dt class="col-5 text-secondary">Hasta Sahibi</dt>
+                <dd class="col-7">@Model.OwnerFullName</dd>
+
+                <dt class="col-5 text-secondary">Tür / Irk</dt>
+                <dd class="col-7">@Model.Species / @Model.Breed</dd>
+
+                <dt class="col-5 text-secondary">Doğum Tarihi</dt>
+                <dd class="col-7">@Model.BirthDate.ToString("dd.MM.yyyy")</dd>
+
+                <dt class="col-5 text-secondary">Güncel Kilo</dt>
+                <dd class="col-7">@Model.WeightKg.ToString("N2") kg</dd>
+
+                @if (!string.IsNullOrWhiteSpace(Model.Notes))
+                {
+                    <dt class="col-12 text-secondary mt-2">Notlar</dt>
+                    <dd class="col-12 mb-0">@Model.Notes</dd>
+                }
+            </dl>
+        </div>
+    </div>
+
+    <div class="col-lg-8">
+        <div class="surface-card p-4 mb-4">
+            <h2 class="h6 fw-bold mb-3">Aşı Takvimi ve Uygulama Geçmişi</h2>
+            @if (Model.Vaccinations.Count == 0)
+            {
+                <p class="small text-secondary mb-0">Henüz kayıtlı aşı bilgisi bulunmuyor.</p>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Aşı Adı</th>
+                                <th>Yapıldığı Tarih</th>
+                                <th>Sonraki Doz</th>
+                                <th>Durum</th>
+                                <th>Hekim</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var v in Model.Vaccinations)
+                            {
+                                <tr>
+                                    <td>
+                                        <div class="fw-semibold">@v.VaccineName</div>
+                                        @if (!string.IsNullOrWhiteSpace(v.Notes))
+                                        {
+                                            <div class="small text-secondary">@v.Notes</div>
+                                        }
+                                    </td>
+                                    <td class="tabular-nums small">@v.AdministeredDate.ToString("dd.MM.yyyy")</td>
+                                    <td class="tabular-nums small">@(v.NextDueDate?.ToString("dd.MM.yyyy") ?? "-")</td>
+                                    <td><span class="badge @v.StatusBadge">@v.StatusLabel</span></td>
+                                    <td class="small">@(v.VeterinarianName ?? "-")</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+
+        <div class="surface-card p-4">
+            <h2 class="h6 fw-bold mb-3">Muayene ve Randevu Geçmişi</h2>
+            @if (Model.Appointments.Count == 0)
+            {
+                <p class="small text-secondary mb-0">Henüz randevu veya muayene kaydı bulunmuyor.</p>
+            }
+            else
+            {
+                <div class="d-grid gap-2">
+                    @foreach (var ex in Model.Appointments)
+                    {
+                        <div class="border rounded p-3 small">
+                            <div class="d-flex flex-wrap justify-content-between gap-2 mb-1">
+                                <span class="fw-semibold">@ex.ServiceName · @ex.ClinicName</span>
+                                <span class="tabular-nums text-secondary">@ex.StartAt.ToString("dd.MM.yyyy HH:mm") · @ex.StatusLabel</span>
+                            </div>
+                            <div class="text-secondary mb-1">Hekim: @ex.VeterinarianName</div>
+                            @if (!string.IsNullOrWhiteSpace(ex.ExaminationNote))
+                            {
+                                <div class="bg-body-tertiary border rounded p-2 mt-2">
+                                    <strong>Hekim Muayene Notu:</strong> @ex.ExaminationNote
+                                </div>
+                            }
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+</div>

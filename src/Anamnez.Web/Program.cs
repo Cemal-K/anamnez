@@ -41,6 +41,7 @@ builder.Services.AddControllersWithViews();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddSingleton<IDateTimeProvider, SystemDateTimeProvider>();
 builder.Services.AddScoped<IMcpTokenService, McpTokenService>();
+builder.Services.AddScoped<IPetService, PetService>();
 builder.Services.AddAnamnezMcpInfrastructure();
 
 var app = builder.Build();
