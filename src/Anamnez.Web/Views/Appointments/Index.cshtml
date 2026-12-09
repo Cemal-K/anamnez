@@ -1,0 +1,80 @@
+@model IReadOnlyList<AppointmentSummaryDto>
+@{
+    ViewData["Title"] = "Randevularım";
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+        <h1 class="h4 fw-bold mb-1">Randevularım</h1>
+        <p class="small text-secondary mb-0">Evcil hayvanlarınız için oluşturulan tüm randevular ve onay durumları.</p>
+    </div>
+    <a asp-action="Create" class="btn btn-brand btn-sm fw-semibold">Yeni Randevu Al</a>
+</div>
+
+@if (Model.Count == 0)
+{
+    <div class="surface-card p-4 text-center">
+        <p class="text-secondary mb-3">Henüz oluşturulmuş bir randevunuz bulunmuyor.</p>
+        <a asp-action="Create" class="btn btn-brand btn-sm fw-semibold">İlk Randevunuzu Oluşturun</a>
+    </div>
+}
+else
+{
+    <div class="surface-card p-3">
+        <div class="table-responsive">
+            <table class="table align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Tarih ve Saat</th>
+                        <th>Evcil Hayvan</th>
+                        <th>Klinik / Hizmet</th>
+                        <th>Veteriner Hekim</th>
+                        <th class="text-end">Ücret</th>
+                        <th>Durum</th>
+                        <th class="text-end">İşlem</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in Model)
+                    {
+                        var badge = item.Status switch
+                        {
+                            AppointmentStatus.Pending => "text-bg-warning",
+                            AppointmentStatus.Approved => "text-bg-primary",
+                            AppointmentStatus.Completed => "text-bg-success",
+                            AppointmentStatus.Rejected => "text-bg-danger",
+                            _ => "text-bg-secondary"
+                        };
+                        <tr>
+                            <td class="tabular-nums small">
+                                <div class="fw-medium">@item.StartAt.ToString("dd.MM.yyyy")</div>
+                                <div class="text-secondary">@item.StartAt.ToString("HH:mm") - @item.EndAt.ToString("HH:mm") (@item.DurationMinutes dk)</div>
+                            </td>
+                            <td>
+                                <span class="fw-semibold">@item.PetName</span>
+                                <span class="small text-secondary">(@item.PetSpecies)</span>
+                            </td>
+                            <td class="small">
+                                <div class="fw-medium">@item.ServiceName</div>
+                                <div class="text-secondary">@item.ClinicName</div>
+                            </td>
+                            <td class="small">@item.VeterinarianName</td>
+                            <td class="text-end tabular-nums small fw-medium">@item.Price.ToString("N2") TL</td>
+                            <td><span class="badge @badge">@item.StatusLabel</span></td>
+                            <td class="text-end">
+                                <a asp-action="Details" asp-route-id="@item.Id" class="btn btn-outline-secondary btn-sm">Detay</a>
+                                @if (item.Status is AppointmentStatus.Pending or AppointmentStatus.Approved)
+                                {
+                                    <form asp-action="Cancel" asp-route-id="@item.Id" method="post" class="d-inline"
+                                          onsubmit="return confirm('Bu randevuyu iptal etmek istediğinize emin misiniz?');">
+                                        <button type="submit" class="btn btn-outline-danger btn-sm">İptal Et</button>
+                                    </form>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}

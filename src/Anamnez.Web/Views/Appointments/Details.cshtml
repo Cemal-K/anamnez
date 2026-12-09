@@ -1,0 +1,52 @@
+@model AppointmentSummaryDto
+@{
+    ViewData["Title"] = $"Randevu #{Model.Id} Detayı";
+}
+
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <div class="surface-card p-4">
+            <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+                <div>
+                    <a asp-action="Index" class="small text-decoration-none text-secondary">Randevularıma Dön</a>
+                    <h1 class="h4 fw-bold mb-0 mt-1">@Model.ServiceName · @Model.PetName</h1>
+                </div>
+                <span class="badge fs-6 text-bg-secondary">@Model.StatusLabel</span>
+            </div>
+
+            <dl class="row small mb-0 tabular-nums">
+                <dt class="col-sm-4 text-secondary">Klinik</dt>
+                <dd class="col-sm-8 fw-medium">@Model.ClinicName</dd>
+
+                <dt class="col-sm-4 text-secondary">Veteriner Hekim</dt>
+                <dd class="col-sm-8">@Model.VeterinarianName</dd>
+
+                <dt class="col-sm-4 text-secondary">Tarih ve Saat Aralığı</dt>
+                <dd class="col-sm-8">@Model.StartAt.ToString("dd.MM.yyyy HH:mm") - @Model.EndAt.ToString("HH:mm") (@Model.DurationMinutes dakika)</dd>
+
+                <dt class="col-sm-4 text-secondary">Hizmet Ücreti</dt>
+                <dd class="col-sm-8 fw-semibold">@Model.Price.ToString("N2") TL</dd>
+
+                @if (!string.IsNullOrWhiteSpace(Model.OwnerNote))
+                {
+                    <dt class="col-sm-4 text-secondary">Hasta Sahibi Notu</dt>
+                    <dd class="col-sm-8">@Model.OwnerNote</dd>
+                }
+
+                @if (!string.IsNullOrWhiteSpace(Model.DecisionReason))
+                {
+                    <dt class="col-sm-4 text-secondary">Hekim / Klinik Açıklaması</dt>
+                    <dd class="col-sm-8">@Model.DecisionReason</dd>
+                }
+
+                @if (!string.IsNullOrWhiteSpace(Model.ExaminationNote))
+                {
+                    <dt class="col-sm-4 text-secondary">Muayene Sonuç Notu</dt>
+                    <dd class="col-sm-8">
+                        <div class="p-3 rounded bg-body-tertiary border">@Model.ExaminationNote</div>
+                    </dd>
+                }
+            </dl>
+        </div>
+    </div>
+</div>

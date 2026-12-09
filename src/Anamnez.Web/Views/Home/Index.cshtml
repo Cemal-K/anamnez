@@ -21,11 +21,12 @@
                     }
                     else if (User.IsInRole(RoleNames.Veterinarian))
                     {
-                        <a asp-controller="Account" asp-action="Profile" class="btn btn-brand fw-semibold">Hekim Hesabım</a>
+                        <a asp-controller="VetPanel" asp-action="Index" class="btn btn-brand fw-semibold">Hekim Randevu Paneline Git</a>
                     }
                     else
                     {
-                        <a asp-controller="Account" asp-action="Profile" class="btn btn-brand fw-semibold">Hesabım ve MCP Anahtarım</a>
+                        <a asp-controller="Appointments" asp-action="Create" class="btn btn-brand fw-semibold">Yeni Randevu Al</a>
+                        <a asp-controller="Pets" asp-action="Index" class="btn btn-outline-secondary fw-semibold">Evcil Hayvanlarım</a>
                     }
                 }
                 else
