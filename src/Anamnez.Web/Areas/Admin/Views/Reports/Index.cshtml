@@ -1,0 +1,77 @@
+@using Anamnez.Web.DTOs
+@model IReadOnlyList<ServiceRevenueReportItemDto>
+@{
+    ViewData["Title"] = "Hizmet ve Ciro Raporu";
+}
+
+<partial name="_AdminNav" />
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+        <h1 class="h4 fw-bold mb-1">Hizmet Türüne Göre Randevu ve Ciro Raporu</h1>
+        <p class="small text-secondary mb-0">
+            Aynı rapor JSON DTO olarak <code>/api/v1/reports/service-revenue</code> REST API ucundan da sorgulanabilir.
+        </p>
+    </div>
+</div>
+
+<form method="get" class="surface-card p-3 mb-3 row g-2 align-items-end">
+    <div class="col-md-4">
+        <label class="form-label small fw-medium mb-1">Klinik Filtresi</label>
+        <select name="clinicId" asp-items="ViewBag.Clinics" class="form-select form-select-sm">
+            <option value="">Tüm Klinikler</option>
+        </select>
+    </div>
+    <div class="col-md-3">
+        <label class="form-label small fw-medium mb-1">Başlangıç Tarihi</label>
+        <input type="date" name="fromDate" value="@ViewBag.FromDate" class="form-control form-control-sm tabular-nums" />
+    </div>
+    <div class="col-md-3">
+        <label class="form-label small fw-medium mb-1">Bitiş Tarihi</label>
+        <input type="date" name="toDate" value="@ViewBag.ToDate" class="form-control form-control-sm tabular-nums" />
+    </div>
+    <div class="col-md-2 d-grid">
+        <button type="submit" class="btn btn-brand btn-sm fw-semibold">Filtrele</button>
+    </div>
+</form>
+
+<div class="surface-card p-3">
+    <div class="table-responsive">
+        <table class="table align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>Hizmet</th>
+                    <th>Kategori / Klinik</th>
+                    <th class="text-end">Birim Ücret</th>
+                    <th class="text-end">Toplam Randevu</th>
+                    <th class="text-end">Tamamlanan</th>
+                    <th class="text-end">Bekleyen</th>
+                    <th class="text-end">Tamamlanan Ciro</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var r in Model)
+                {
+                    <tr>
+                        <td class="fw-semibold">@r.ServiceName</td>
+                        <td class="small">@r.Category · <span class="text-secondary">@r.ClinicName</span></td>
+                        <td class="text-end tabular-nums small">@r.UnitPrice.ToString("N2") TL</td>
+                        <td class="text-end tabular-nums">@r.TotalAppointments</td>
+                        <td class="text-end tabular-nums text-success fw-medium">@r.CompletedAppointments</td>
+                        <td class="text-end tabular-nums text-warning-emphasis">@r.PendingAppointments</td>
+                        <td class="text-end tabular-nums fw-bold">@r.CompletedRevenue.ToString("N2") TL</td>
+                    </tr>
+                }
+            </tbody>
+            <tfoot class="table-light fw-bold tabular-nums">
+                <tr>
+                    <td colspan="3">TOPLAM</td>
+                    <td class="text-end">@Model.Sum(x => x.TotalAppointments)</td>
+                    <td class="text-end">@Model.Sum(x => x.CompletedAppointments)</td>
+                    <td class="text-end">@Model.Sum(x => x.PendingAppointments)</td>
+                    <td class="text-end">@Model.Sum(x => x.CompletedRevenue).ToString("N2") TL</td>
+                </tr>
+            </tfoot>
+        </table>
+    </div>
+</div>
