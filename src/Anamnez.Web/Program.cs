@@ -2,6 +2,7 @@ using System.Globalization;
 using Anamnez.Web.Data;
 using Anamnez.Web.Domain.Entities;
 using Anamnez.Web.Mcp;
+using Anamnez.Web.Mcp.Auth;
 using Anamnez.Web.Services.Implementations;
 using Anamnez.Web.Services.Interfaces;
 using Microsoft.AspNetCore.Identity;
@@ -66,7 +67,7 @@ builder.Services.AddSingleton<IDateTimeProvider, SystemDateTimeProvider>();
 builder.Services.AddScoped<IMcpTokenService, McpTokenService>();
 builder.Services.AddScoped<IPetService, PetService>();
 builder.Services.AddScoped<IAppointmentService, AppointmentService>();
-builder.Services.AddAnamnezMcpInfrastructure();
+builder.Services.AddAnamnezMcpInfrastructure(builder.Configuration);
 
 var app = builder.Build();
 
@@ -91,8 +92,13 @@ if (!app.Environment.IsDevelopment())
 
 app.UseStaticFiles();
 app.UseRouting();
+app.UseCors();
 app.UseAuthentication();
 app.UseAuthorization();
+
+app.MapMcp("/mcp")
+    .RequireAuthorization(McpPersonalTokenDefaults.PolicyName)
+    .RequireCors(McpServiceCollectionExtensions.InspectorCorsPolicy);
 
 app.MapControllerRoute(
     name: "areas",

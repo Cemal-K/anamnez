@@ -3,6 +3,7 @@ using System.Security.Claims;
 using Anamnez.Web.Domain.Constants;
 using Anamnez.Web.DTOs;
 using Anamnez.Web.DTOs.Common;
+using Anamnez.Web.Mcp.Auth;
 using Anamnez.Web.Services.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -89,7 +90,7 @@ public sealed class ClinicApiController : ControllerBase
     }
 
     [HttpGet("pets/{petId:int}/vaccinations")]
-    [Authorize]
+    [Authorize(AuthenticationSchemes = McpPersonalTokenDefaults.CombinedApiSchemes)]
     [ProducesResponseType(typeof(ApiEnvelope<PetVaccinationScheduleDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
@@ -123,7 +124,7 @@ public sealed class ClinicApiController : ControllerBase
     }
 
     [HttpGet("reports/service-revenue")]
-    [Authorize(Roles = RoleNames.Admin)]
+    [Authorize(AuthenticationSchemes = McpPersonalTokenDefaults.CombinedApiSchemes, Roles = RoleNames.Admin)]
     [ProducesResponseType(typeof(ApiEnvelope<IReadOnlyList<ServiceRevenueReportItemDto>>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetServiceRevenueReport(
         [FromQuery] int? clinicId,
@@ -136,7 +137,7 @@ public sealed class ClinicApiController : ControllerBase
     }
 
     [HttpGet("appointments/{id:int}")]
-    [Authorize]
+    [Authorize(AuthenticationSchemes = McpPersonalTokenDefaults.CombinedApiSchemes)]
     [ProducesResponseType(typeof(ApiEnvelope<AppointmentSummaryDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
@@ -165,7 +166,7 @@ public sealed class ClinicApiController : ControllerBase
     }
 
     [HttpPost("appointments")]
-    [Authorize]
+    [Authorize(AuthenticationSchemes = McpPersonalTokenDefaults.CombinedApiSchemes)]
     [ProducesResponseType(typeof(ApiEnvelope<AppointmentSummaryDto>), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
