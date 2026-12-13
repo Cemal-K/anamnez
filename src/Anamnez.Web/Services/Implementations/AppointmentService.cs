@@ -419,9 +419,9 @@ public sealed class AppointmentService : IAppointmentService
             return new AppointmentOperationResult(false, ResourceAccessStatus.Forbidden, false, "Yalnızca kendinize atanmış randevulara muayene notu girebilirsiniz.");
         }
 
-        if (item.Status is AppointmentStatus.Rejected or AppointmentStatus.Cancelled)
+        if (item.Status != AppointmentStatus.Approved)
         {
-            return new AppointmentOperationResult(false, ResourceAccessStatus.Ok, false, "İptal edilmiş veya reddedilmiş randevu tamamlanamaz.");
+            return new AppointmentOperationResult(false, ResourceAccessStatus.Ok, false, "Yalnızca 'Onaylandı' durumundaki randevular tamamlanarak muayene notu girilebilir.");
         }
 
         item.Status = AppointmentStatus.Completed;

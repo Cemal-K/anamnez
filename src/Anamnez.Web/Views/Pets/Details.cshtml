@@ -8,13 +8,16 @@
         <a asp-action="Index" class="small text-decoration-none text-secondary">Evcil Hayvanlarıma Dön</a>
         <h1 class="h4 fw-bold mb-0 mt-1">@Model.Name <span class="fs-6 fw-normal text-secondary">(@Model.Species · @Model.Breed)</span></h1>
     </div>
-    <div class="d-flex gap-2">
-        <a asp-action="Edit" asp-route-id="@Model.Id" class="btn btn-outline-secondary btn-sm">Bilgileri Düzenle</a>
-        <form asp-action="Delete" asp-route-id="@Model.Id" method="post" class="d-inline"
-              onsubmit="return confirm('Bu evcil hayvan kaydını silmek istediğinize emin misiniz?');">
-            <button type="submit" class="btn btn-outline-danger btn-sm">Sil</button>
-        </form>
-    </div>
+    @if (User.IsInRole(RoleNames.Admin) || User.IsInRole(RoleNames.Member))
+    {
+        <div class="d-flex gap-2">
+            <a asp-action="Edit" asp-route-id="@Model.Id" class="btn btn-outline-secondary btn-sm">Bilgileri Düzenle</a>
+            <form asp-action="Delete" asp-route-id="@Model.Id" method="post" class="d-inline"
+                  onsubmit="return confirm('Bu evcil hayvan kaydını silmek istediğinize emin misiniz?');">
+                <button type="submit" class="btn btn-outline-danger btn-sm">Sil</button>
+            </form>
+        </div>
+    }
 </div>
 
 <div class="row g-4">

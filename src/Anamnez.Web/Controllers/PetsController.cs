@@ -32,9 +32,12 @@ public sealed class PetsController : Controller
     public async Task<IActionResult> Details(int id, CancellationToken cancellationToken)
     {
         var userId = GetUserId();
-        var isPrivileged = User.IsInRole(RoleNames.Admin) || User.IsInRole(RoleNames.Veterinarian);
-
-        var (status, detail) = await _petService.GetPetDetailAsync(id, userId, isPrivileged, cancellationToken);
+        var (status, detail) = await _petService.GetPetDetailAsync(
+            id,
+            userId,
+            User.IsInRole(RoleNames.Admin),
+            User.IsInRole(RoleNames.Veterinarian),
+            cancellationToken);
         return status switch
         {
             ResourceAccessStatus.NotFound => NotFound(),

@@ -10,13 +10,15 @@ public interface IPetService
     Task<(ResourceAccessStatus Status, PetDetailDto? Pet)> GetPetDetailAsync(
         int petId,
         string callerUserId,
-        bool isPrivileged,
+        bool isAdmin,
+        bool isVeterinarian,
         CancellationToken cancellationToken = default);
 
     Task<(ResourceAccessStatus Status, PetVaccinationScheduleDto? Schedule)> GetVaccinationScheduleByIdAsync(
         int petId,
         string callerUserId,
-        bool isPrivileged,
+        bool isAdmin,
+        bool isVeterinarian,
         bool upcomingOnly = false,
         CancellationToken cancellationToken = default);
 

@@ -17,7 +17,9 @@ public sealed class VeterinaryMcpTools
     private static readonly CultureInfo TrCulture = new("tr-TR");
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
-        WriteIndented = true
+        WriteIndented = true,
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping
     };
 
     private readonly IHttpContextAccessor _httpContextAccessor;

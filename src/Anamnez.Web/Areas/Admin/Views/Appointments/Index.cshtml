@@ -50,7 +50,7 @@
                         <td class="text-end tabular-nums small fw-medium">@a.Price.ToString("N2") TL</td>
                         <td>
                             <span class="badge @(a.Status == AppointmentStatus.Approved ? "text-bg-primary" : a.Status == AppointmentStatus.Completed ? "text-bg-success" : a.Status == AppointmentStatus.Pending ? "text-bg-warning" : "text-bg-secondary")">
-                                @a.Status
+                                @Anamnez.Web.Services.Implementations.PetService.FormatAppointmentStatus(a.Status)
                             </span>
                             @if (!string.IsNullOrWhiteSpace(a.ExaminationNote))
                             {

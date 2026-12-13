@@ -100,12 +100,11 @@ public sealed class ClinicApiController : ControllerBase
         CancellationToken cancellationToken = default)
     {
         var userId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? string.Empty;
-        var isPrivileged = User.IsInRole(RoleNames.Admin) || User.IsInRole(RoleNames.Veterinarian);
-
         var (status, schedule) = await _petService.GetVaccinationScheduleByIdAsync(
             petId,
             userId,
-            isPrivileged,
+            User.IsInRole(RoleNames.Admin),
+            User.IsInRole(RoleNames.Veterinarian),
             upcomingOnly,
             cancellationToken);
 

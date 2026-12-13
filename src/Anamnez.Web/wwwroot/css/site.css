@@ -1,10 +1,11 @@
 :root {
     --surface-bg: oklch(0.985 0.004 195);
     --surface-card: oklch(1 0 0);
-    --surface-border: oklch(0.91 0.012 205);
-    --brand-primary: oklch(0.45 0.11 192);
-    --brand-primary-hover: oklch(0.39 0.11 192);
-    --text-main: oklch(0.22 0.02 220);
+    --surface-border: oklch(0.90 0.012 205);
+    --brand-primary: #0d5c56;
+    --brand-primary-hover: #094742;
+    --text-main: #1b2430;
+    --text-muted-accessible: #4a5565;
 }
 
 html,
@@ -26,6 +27,10 @@ h3,
 
 p {
     text-wrap: pretty;
+}
+
+.text-secondary {
+    color: var(--text-muted-accessible) !important;
 }
 
 .site-header,

@@ -55,7 +55,8 @@ public sealed class PetService : IPetService
     public async Task<(ResourceAccessStatus Status, PetDetailDto? Pet)> GetPetDetailAsync(
         int petId,
         string callerUserId,
-        bool isPrivileged,
+        bool isAdmin,
+        bool isVeterinarian,
         CancellationToken cancellationToken = default)
     {
         var pet = await _db.Pets
@@ -76,7 +77,11 @@ public sealed class PetService : IPetService
             return (ResourceAccessStatus.NotFound, null);
         }
 
-        if (!isPrivileged && !string.Equals(pet.OwnerId, callerUserId, StringComparison.Ordinal))
+        var isOwner = string.Equals(pet.OwnerId, callerUserId, StringComparison.Ordinal);
+        var isTreatingVet = isVeterinarian &&
+            pet.Appointments.Any(a => string.Equals(a.Veterinarian?.UserId, callerUserId, StringComparison.Ordinal));
+
+        if (!isAdmin && !isOwner && !isTreatingVet)
         {
             return (ResourceAccessStatus.Forbidden, null);
         }
@@ -120,11 +125,12 @@ public sealed class PetService : IPetService
     public async Task<(ResourceAccessStatus Status, PetVaccinationScheduleDto? Schedule)> GetVaccinationScheduleByIdAsync(
         int petId,
         string callerUserId,
-        bool isPrivileged,
+        bool isAdmin,
+        bool isVeterinarian,
         bool upcomingOnly = false,
         CancellationToken cancellationToken = default)
     {
-        var (status, detail) = await GetPetDetailAsync(petId, callerUserId, isPrivileged, cancellationToken);
+        var (status, detail) = await GetPetDetailAsync(petId, callerUserId, isAdmin, isVeterinarian, cancellationToken);
         if (status != ResourceAccessStatus.Ok || detail is null)
         {
             return (status, null);

@@ -77,7 +77,7 @@
                         <td class="small">@item.Clinic?.Name · @item.ServiceItem?.Name</td>
                         <td class="small">@item.Veterinarian?.FullName</td>
                         <td class="text-end tabular-nums small">@item.Price.ToString("N2") TL</td>
-                        <td><span class="badge text-bg-secondary">@item.Status</span></td>
+                        <td><span class="badge text-bg-secondary">@Anamnez.Web.Services.Implementations.PetService.FormatAppointmentStatus(item.Status)</span></td>
                     </tr>
                 }
             </tbody>

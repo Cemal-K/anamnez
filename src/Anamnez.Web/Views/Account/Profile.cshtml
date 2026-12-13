@@ -27,20 +27,16 @@
 
     <div class="col-lg-7">
         <div class="surface-card p-4 h-100">
-            <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
-                <div>
-                    <h2 class="h5 fw-bold mb-1">Yapay Zeka Asistanı (MCP) Erişim Anahtarı</h2>
-                    <p class="small text-secondary mb-0">
-                        MCP Inspector, Claude Desktop veya VS Code üzerinden kendi evcil hayvanlarınızı sorgulamak ve randevu oluşturmak için kişisel anahtarınızı kullanın.
-                    </p>
-                </div>
-            </div>
+            <h2 class="h5 fw-bold mb-1">Yapay Zeka Asistanı (MCP) Erişim Anahtarı</h2>
+            <p class="small text-secondary mb-0">
+                MCP Inspector, Claude Desktop veya VS Code üzerinden kendi evcil hayvanlarınızı sorgulamak ve randevu oluşturmak için kişisel anahtarınızı kullanın.
+            </p>
 
             @if (!string.IsNullOrEmpty(Model.NewlyGeneratedToken))
             {
                 <div class="alert alert-success my-3">
                     <div class="fw-semibold small mb-1">Yeni Kişisel MCP Anahtarınız (Yalnızca bir kez gösterilir):</div>
-                    <code class="d-block p-2 bg-white border rounded user-select-all tabular-nums">@Model.NewlyGeneratedToken</code>
+                    <code id="generatedMcpToken" class="d-block p-2 bg-white border rounded user-select-all tabular-nums">@Model.NewlyGeneratedToken</code>
                 </div>
             }
             else if (!string.IsNullOrEmpty(Model.McpTokenHint))
@@ -59,7 +55,7 @@
             }
 
             <form asp-action="GenerateMcpToken" method="post" class="mb-3">
-                <button type="submit" class="btn btn-brand btn-sm fw-semibold">
+                <button type="submit" class="btn btn-brand btn-sm fw-semibold" id="generateTokenBtn">
                     @(string.IsNullOrEmpty(Model.McpTokenHint) ? "Kişisel MCP Anahtarı Üret" : "Anahtarı Yenile (Eskisini İptal Eder)")
                 </button>
             </form>
@@ -72,3 +68,77 @@ Header: Authorization: Bearer @(Model.NewlyGeneratedToken ?? "<kisisel_mcp_anaht
         </div>
     </div>
 </div>
+
+<div class="surface-card p-4 mt-4">
+    <h2 class="h5 fw-bold mb-1">Canlı MCP İstemci Test Konsolu (JSON-RPC 2.0)</h2>
+    <p class="small text-secondary mb-3">
+        Kişisel <code>Bearer</code> anahtarınızla doğrudan <code>/mcp</code> sunucusunu test edin (MCP Inspector ile birebir aynı Streamable HTTP protokolünü kullanır).
+    </p>
+    <div class="row g-2 align-items-end mb-3">
+        <div class="col-md-5">
+            <label for="mcpTokenInput" class="form-label small fw-medium mb-1">Bearer Erişim Anahtarı</label>
+            <input type="text" id="mcpTokenInput" class="form-control form-control-sm tabular-nums"
+                   value="@(Model.NewlyGeneratedToken ?? "")" placeholder="anm_..." />
+        </div>
+        <div class="col-md-3">
+            <label for="mcpPetNameInput" class="form-label small fw-medium mb-1">Hayvan Adı</label>
+            <input type="text" id="mcpPetNameInput" class="form-control form-control-sm" value="Pamuk" />
+        </div>
+        <div class="col-md-4 d-flex flex-wrap gap-1">
+            <button type="button" class="btn btn-outline-secondary btn-sm" id="btnListTools">Araçları Listele</button>
+            <button type="button" class="btn btn-brand btn-sm fw-semibold" id="btnCallVox">asi_takvimi Çağır</button>
+            <button type="button" class="btn btn-outline-secondary btn-sm" id="btnCallSlots">uygun_saatler Çağır</button>
+        </div>
+    </div>
+    <pre id="mcpResponseOutput" class="bg-light border rounded p-3 mb-0 small tabular-nums" style="max-height: 320px; overflow: auto;">Bir araç butonuna tıkladığınızda /mcp JSON-RPC yanıtı burada görüntülenecektir.</pre>
+</div>
+
+@section Scripts {
+    <script>
+        (function () {
+            const tokenInput = document.getElementById('mcpTokenInput');
+            const petInput = document.getElementById('mcpPetNameInput');
+            const out = document.getElementById('mcpResponseOutput');
+
+            async function sendMcp(method, params) {
+                const token = (tokenInput.value || '').trim();
+                out.textContent = 'İstek /mcp ucuna gönderiliyor...';
+                const headers = {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json, text/event-stream'
+                };
+                if (token) {
+                    headers['Authorization'] = 'Bearer ' + token;
+                }
+                const resp = await fetch('/mcp', {
+                    method: 'POST',
+                    headers,
+                    body: JSON.stringify({ jsonrpc: '2.0', id: Date.now(), method, params })
+                });
+                const raw = await resp.text();
+                let formatted = raw;
+                const dataLine = raw.split(/\r?\n/).find(l => l.startsWith('data: '));
+                if (dataLine) {
+                    try {
+                        const rpc = JSON.parse(dataLine.slice(6));
+                        const innerText = rpc?.result?.content?.[0]?.text;
+                        if (innerText && (innerText.startsWith('{') || innerText.startsWith('['))) {
+                            rpc.result.content[0].parsedJson = JSON.parse(innerText);
+                            delete rpc.result.content[0].text;
+                        }
+                        formatted = JSON.stringify(rpc, null, 2);
+                    } catch { /* keep raw */ }
+                }
+                out.textContent = `HTTP ${resp.status} (Streamable HTTP /mcp)\n` + formatted;
+            }
+
+            document.getElementById('btnListTools')?.addEventListener('click', () => sendMcp('tools/list', {}));
+            document.getElementById('btnCallVox')?.addEventListener('click', () =>
+                sendMcp('tools/call', { name: 'asi_takvimi', arguments: { hayvanAdi: petInput.value || 'Pamuk' } }));
+            document.getElementById('btnCallSlots')?.addEventListener('click', () => {
+                const d = new Date(Date.now() + 86400000 * 4).toISOString().slice(0, 10);
+                sendMcp('tools/call', { name: 'uygun_saatler', arguments: { hizmetId: 1, tarih: d } });
+            });
+        })();
+    </script>
+}

@@ -7,12 +7,22 @@ using Anamnez.Web.Services.Implementations;
 using Anamnez.Web.Services.Interfaces;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Localization;
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
-var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
+var rawConnectionString = builder.Configuration.GetConnectionString("DefaultConnection")
     ?? "Data Source=anamnez.db";
+var sqliteBuilder = new SqliteConnectionStringBuilder(rawConnectionString);
+if (!string.IsNullOrWhiteSpace(sqliteBuilder.DataSource)
+    && !string.Equals(sqliteBuilder.DataSource, ":memory:", StringComparison.OrdinalIgnoreCase)
+    && sqliteBuilder.Mode != SqliteOpenMode.Memory
+    && !Path.IsPathRooted(sqliteBuilder.DataSource))
+{
+    sqliteBuilder.DataSource = Path.Combine(builder.Environment.ContentRootPath, sqliteBuilder.DataSource);
+}
+var connectionString = sqliteBuilder.ToString();
 
 builder.Services.AddDbContext<ApplicationDbContext>(options =>
     options.UseSqlite(connectionString));
@@ -91,6 +101,7 @@ if (!app.Environment.IsDevelopment())
 }
 
 app.UseStaticFiles();
+app.MapGet("/favicon.ico", () => Results.Redirect("/favicon.svg", permanent: true));
 app.UseRouting();
 app.UseCors();
 app.UseAuthentication();
