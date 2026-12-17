@@ -61,6 +61,7 @@ public sealed class PetService : IPetService
     {
         var pet = await _db.Pets
             .AsNoTracking()
+            .AsSplitQuery()
             .Include(p => p.Owner)
             .Include(p => p.VaccinationRecords)
                 .ThenInclude(vr => vr.Veterinarian)
@@ -79,7 +80,9 @@ public sealed class PetService : IPetService
 
         var isOwner = string.Equals(pet.OwnerId, callerUserId, StringComparison.Ordinal);
         var isTreatingVet = isVeterinarian &&
-            pet.Appointments.Any(a => string.Equals(a.Veterinarian?.UserId, callerUserId, StringComparison.Ordinal));
+            pet.Appointments.Any(a =>
+                a.Status is not (AppointmentStatus.Rejected or AppointmentStatus.Cancelled) &&
+                string.Equals(a.Veterinarian?.UserId, callerUserId, StringComparison.Ordinal));
 
         if (!isAdmin && !isOwner && !isTreatingVet)
         {
@@ -130,26 +133,108 @@ public sealed class PetService : IPetService
         bool upcomingOnly = false,
         CancellationToken cancellationToken = default)
     {
-        var (status, detail) = await GetPetDetailAsync(petId, callerUserId, isAdmin, isVeterinarian, cancellationToken);
-        if (status != ResourceAccessStatus.Ok || detail is null)
+        var pet = await _db.Pets
+            .AsNoTracking()
+            .Include(p => p.VaccinationRecords)
+                .ThenInclude(vr => vr.Veterinarian)
+            .FirstOrDefaultAsync(p => p.Id == petId, cancellationToken);
+
+        if (pet is null)
         {
-            return (status, null);
+            return (ResourceAccessStatus.NotFound, null);
         }
 
-        var upcoming = detail.Vaccinations
+        var isOwner = string.Equals(pet.OwnerId, callerUserId, StringComparison.Ordinal);
+        var isTreatingVet = isVeterinarian && await _db.Appointments
+            .AsNoTracking()
+            .AnyAsync(
+                a => a.PetId == petId &&
+                     a.Status != AppointmentStatus.Rejected &&
+                     a.Status != AppointmentStatus.Cancelled &&
+                     a.Veterinarian != null &&
+                     a.Veterinarian.UserId == callerUserId,
+                cancellationToken);
+
+        if (!isAdmin && !isOwner && !isTreatingVet)
+        {
+            return (ResourceAccessStatus.Forbidden, null);
+        }
+
+        var today = _clock.TodayLocal;
+        var allSorted = pet.VaccinationRecords
+            .OrderBy(v => v.NextDueDate == null)
+            .ThenBy(v => v.NextDueDate)
+            .Select(v => MapVaccination(v, today))
+            .ToList();
+
+        var upcoming = allSorted
             .Where(v => v.NextDueDate.HasValue)
             .OrderBy(v => v.NextDueDate)
             .ToList();
 
-        var all = upcomingOnly ? upcoming : detail.Vaccinations;
+        var all = upcomingOnly ? upcoming : allSorted;
 
         return (ResourceAccessStatus.Ok, new PetVaccinationScheduleDto(
-            detail.Id,
-            detail.Name,
-            detail.Species,
-            detail.Breed,
+            pet.Id,
+            pet.Name,
+            pet.Species,
+            pet.Breed,
             all,
             upcoming));
+    }
+
+    public async Task<(Pet? Match, IReadOnlyList<PetSummaryDto> AmbiguousMatches)> ResolveOwnerPetAsync(
+        string ownerId,
+        string petName,
+        int? petId = null,
+        CancellationToken cancellationToken = default)
+    {
+        var ownerPets = await _db.Pets
+            .AsNoTracking()
+            .Where(p => p.OwnerId == ownerId)
+            .Include(p => p.VaccinationRecords)
+                .ThenInclude(vr => vr.Veterinarian)
+            .OrderBy(p => p.Id)
+            .ToListAsync(cancellationToken);
+
+        if (petId.HasValue)
+        {
+            var byId = ownerPets.FirstOrDefault(p => p.Id == petId.Value);
+            return (byId, Array.Empty<PetSummaryDto>());
+        }
+
+        if (string.IsNullOrWhiteSpace(petName))
+        {
+            return (null, Array.Empty<PetSummaryDto>());
+        }
+
+        var normalized = petName.Trim().ToLower(TrCulture);
+        var matches = ownerPets
+            .Where(p => string.Equals(p.Name.Trim().ToLower(TrCulture), normalized, StringComparison.Ordinal))
+            .ToList();
+
+        if (matches.Count == 1)
+        {
+            return (matches[0], Array.Empty<PetSummaryDto>());
+        }
+
+        if (matches.Count > 1)
+        {
+            var summaries = matches.Select(p => new PetSummaryDto(
+                p.Id,
+                p.Name,
+                p.Species,
+                p.Breed,
+                p.BirthDate,
+                p.WeightKg,
+                p.PhotoUrl,
+                p.VaccinationRecords.Count,
+                null,
+                null)).ToList();
+            return (null, summaries);
+        }
+
+        return (null, Array.Empty<PetSummaryDto>());
     }
 
     public async Task<PetVaccinationScheduleDto?> GetVaccinationScheduleByNameForOwnerAsync(
@@ -228,7 +313,7 @@ public sealed class PetService : IPetService
             Breed = model.Breed.Trim(),
             BirthDate = model.BirthDate,
             WeightKg = model.WeightKg,
-            PhotoUrl = string.IsNullOrWhiteSpace(model.PhotoUrl) ? null : model.PhotoUrl.Trim(),
+            PhotoUrl = SanitizeSafePhotoUrl(model.PhotoUrl),
             Notes = string.IsNullOrWhiteSpace(model.Notes) ? null : model.Notes.Trim()
         };
 
@@ -255,7 +340,7 @@ public sealed class PetService : IPetService
         existing.Breed = input.Breed.Trim();
         existing.BirthDate = input.BirthDate;
         existing.WeightKg = input.WeightKg;
-        existing.PhotoUrl = string.IsNullOrWhiteSpace(input.PhotoUrl) ? null : input.PhotoUrl.Trim();
+        existing.PhotoUrl = SanitizeSafePhotoUrl(input.PhotoUrl);
         existing.Notes = string.IsNullOrWhiteSpace(input.Notes) ? null : input.Notes.Trim();
 
         await _db.SaveChangesAsync(cancellationToken);
@@ -312,6 +397,32 @@ public sealed class PetService : IPetService
             v.BatchNumber,
             v.Notes);
     }
+
+    public static string? SanitizeSafePhotoUrl(string? rawUrl)
+    {
+        if (string.IsNullOrWhiteSpace(rawUrl))
+        {
+            return null;
+        }
+
+        var trimmed = rawUrl.Trim();
+        if (trimmed.StartsWith('/') && !trimmed.StartsWith("//", StringComparison.Ordinal))
+        {
+            return trimmed;
+        }
+
+        if (Uri.TryCreate(trimmed, UriKind.Absolute, out var uri) &&
+            (uri.Scheme.Equals(Uri.UriSchemeHttp, StringComparison.OrdinalIgnoreCase) ||
+             uri.Scheme.Equals(Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase)))
+        {
+            return trimmed;
+        }
+
+        return null;
+    }
+
+    public static bool IsSafePhotoUrlOrEmpty(string? rawUrl) =>
+        string.IsNullOrWhiteSpace(rawUrl) || SanitizeSafePhotoUrl(rawUrl) is not null;
 
     public static string FormatAppointmentStatus(AppointmentStatus status) => status switch
     {

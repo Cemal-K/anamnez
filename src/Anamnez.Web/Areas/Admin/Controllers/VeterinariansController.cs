@@ -55,6 +55,11 @@ public sealed class VeterinariansController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Create(VeterinarianFormViewModel model, CancellationToken cancellationToken)
     {
+        if (!await _db.Clinics.AnyAsync(c => c.Id == model.ClinicId, cancellationToken))
+        {
+            ModelState.AddModelError(nameof(VeterinarianFormViewModel.ClinicId), "Geçerli bir klinik seçiniz.");
+        }
+
         ValidateAvailabilityDays(model);
 
         if (!ModelState.IsValid)
@@ -63,40 +68,14 @@ public sealed class VeterinariansController : Controller
             return View("Form", model);
         }
 
-        string? linkedUserId = null;
-        if (!string.IsNullOrWhiteSpace(model.AccountEmail))
+        await using var tx = await _db.Database.BeginTransactionAsync(cancellationToken);
+
+        var (accountOk, linkedUserId) = await ResolveOrCreateVetAccountAsync(model, currentVetId: null, cancellationToken);
+        if (!accountOk)
         {
-            var email = model.AccountEmail.Trim();
-            var existingUser = await _userManager.FindByEmailAsync(email);
-            if (existingUser is null)
-            {
-                var pwd = string.IsNullOrWhiteSpace(model.AccountPassword) ? "vet123" : model.AccountPassword;
-                existingUser = new ApplicationUser
-                {
-                    UserName = email,
-                    Email = email,
-                    FullName = $"{model.Title.Trim()} {model.FullName.Trim()}",
-                    EmailConfirmed = true
-                };
-                var createResult = await _userManager.CreateAsync(existingUser, pwd);
-                if (!createResult.Succeeded)
-                {
-                    foreach (var err in createResult.Errors)
-                    {
-                        ModelState.AddModelError(string.Empty, err.Description);
-                    }
-
-                    await PopulateLookupsAsync(model.ClinicId, cancellationToken);
-                    return View("Form", model);
-                }
-            }
-
-            if (!await _userManager.IsInRoleAsync(existingUser, RoleNames.Veterinarian))
-            {
-                await _userManager.AddToRoleAsync(existingUser, RoleNames.Veterinarian);
-            }
-
-            linkedUserId = existingUser.Id;
+            await tx.RollbackAsync(cancellationToken);
+            await PopulateLookupsAsync(model.ClinicId, cancellationToken);
+            return View("Form", model);
         }
 
         var vet = new Veterinarian
@@ -115,6 +94,8 @@ public sealed class VeterinariansController : Controller
         await _db.SaveChangesAsync(cancellationToken);
 
         await SyncServicesAndAvailabilityAsync(vet.Id, model.ClinicId, model.SelectedServiceIds, model.AvailabilityDays, cancellationToken);
+        await tx.CommitAsync(cancellationToken);
+
         TempData["SuccessMessage"] = "Veteriner hekim, hizmet yetkileri ve müsaitlik takvimi kaydedildi.";
         return RedirectToAction(nameof(Index));
     }
@@ -177,6 +158,11 @@ public sealed class VeterinariansController : Controller
             return BadRequest();
         }
 
+        if (!await _db.Clinics.AnyAsync(c => c.Id == model.ClinicId, cancellationToken))
+        {
+            ModelState.AddModelError(nameof(VeterinarianFormViewModel.ClinicId), "Geçerli bir klinik seçiniz.");
+        }
+
         ValidateAvailabilityDays(model);
         if (!ModelState.IsValid)
         {
@@ -190,6 +176,21 @@ public sealed class VeterinariansController : Controller
             return NotFound();
         }
 
+        await using var tx = await _db.Database.BeginTransactionAsync(cancellationToken);
+
+        if (string.IsNullOrEmpty(vet.UserId) && !string.IsNullOrWhiteSpace(model.AccountEmail))
+        {
+            var (accountOk, linkedUserId) = await ResolveOrCreateVetAccountAsync(model, currentVetId: vet.Id, cancellationToken);
+            if (!accountOk)
+            {
+                await tx.RollbackAsync(cancellationToken);
+                await PopulateLookupsAsync(model.ClinicId, cancellationToken);
+                return View("Form", model);
+            }
+
+            vet.UserId = linkedUserId;
+        }
+
         vet.ClinicId = model.ClinicId;
         vet.FullName = model.FullName.Trim();
         vet.Title = model.Title.Trim();
@@ -200,9 +201,74 @@ public sealed class VeterinariansController : Controller
 
         await _db.SaveChangesAsync(cancellationToken);
         await SyncServicesAndAvailabilityAsync(vet.Id, model.ClinicId, model.SelectedServiceIds, model.AvailabilityDays, cancellationToken);
+        await tx.CommitAsync(cancellationToken);
 
         TempData["SuccessMessage"] = "Veteriner hekim bilgileri ve çalışma saatleri güncellendi.";
         return RedirectToAction(nameof(Index));
+    }
+
+    private async Task<(bool Ok, string? UserId)> ResolveOrCreateVetAccountAsync(
+        VeterinarianFormViewModel model,
+        int? currentVetId,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(model.AccountEmail))
+        {
+            return (true, null);
+        }
+
+        var email = model.AccountEmail.Trim();
+        var existingUser = await _userManager.FindByEmailAsync(email);
+        if (existingUser is not null)
+        {
+            var alreadyLinked = await _db.Veterinarians
+                .AsNoTracking()
+                .AnyAsync(v => v.UserId == existingUser.Id && (!currentVetId.HasValue || v.Id != currentVetId.Value), cancellationToken);
+            if (alreadyLinked)
+            {
+                ModelState.AddModelError(nameof(VeterinarianFormViewModel.AccountEmail), "Bu e-posta adresi zaten başka bir veteriner hekime bağlıdır.");
+                return (false, null);
+            }
+
+            if (await _userManager.IsInRoleAsync(existingUser, RoleNames.Admin))
+            {
+                ModelState.AddModelError(nameof(VeterinarianFormViewModel.AccountEmail), "Admin hesabı bir veteriner hekim kaydına bağlanamaz.");
+                return (false, null);
+            }
+        }
+        else
+        {
+            if (string.IsNullOrWhiteSpace(model.AccountPassword) || model.AccountPassword.Trim().Length < 4)
+            {
+                ModelState.AddModelError(nameof(VeterinarianFormViewModel.AccountPassword), "Yeni hekim giriş hesabı için en az 4 karakterli bir şifre belirleyiniz.");
+                return (false, null);
+            }
+
+            existingUser = new ApplicationUser
+            {
+                UserName = email,
+                Email = email,
+                FullName = $"{model.Title.Trim()} {model.FullName.Trim()}",
+                EmailConfirmed = true
+            };
+            var createResult = await _userManager.CreateAsync(existingUser, model.AccountPassword.Trim());
+            if (!createResult.Succeeded)
+            {
+                foreach (var err in createResult.Errors)
+                {
+                    ModelState.AddModelError(string.Empty, err.Description);
+                }
+
+                return (false, null);
+            }
+        }
+
+        if (!await _userManager.IsInRoleAsync(existingUser, RoleNames.Veterinarian))
+        {
+            await _userManager.AddToRoleAsync(existingUser, RoleNames.Veterinarian);
+        }
+
+        return (true, existingUser.Id);
     }
 
     [HttpPost]
@@ -277,7 +343,7 @@ public sealed class VeterinariansController : Controller
             .ToListAsync(cancellationToken);
         _db.VetAvailabilities.RemoveRange(oldAvail);
 
-        foreach (var day in availabilityDays)
+        foreach (var day in availabilityDays.GroupBy(d => d.DayOfWeek).Select(g => g.First()))
         {
             _db.VetAvailabilities.Add(new VetAvailability
             {

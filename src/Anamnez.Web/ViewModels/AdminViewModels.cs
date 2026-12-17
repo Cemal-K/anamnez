@@ -14,6 +14,46 @@ public sealed class AdminDashboardViewModel
     public IReadOnlyList<Appointment> RecentAppointments { get; set; } = Array.Empty<Appointment>();
 }
 
+public sealed record AdminClinicListItemViewModel(
+    int Id,
+    string Name,
+    string Address,
+    string Phone,
+    TimeOnly OpeningTime,
+    TimeOnly ClosingTime,
+    bool IsActive,
+    int ServiceCount,
+    int VeterinarianCount);
+
+public sealed class AdminEditAppointmentViewModel
+{
+    public int Id { get; set; }
+
+    public string PetDisplay { get; set; } = string.Empty;
+
+    public string CurrentStatusLabel { get; set; } = string.Empty;
+
+    [Required(ErrorMessage = "Hizmet seçimi zorunludur.")]
+    [Display(Name = "Hizmet")]
+    public int ServiceItemId { get; set; }
+
+    [Required(ErrorMessage = "Veteriner hekim seçimi zorunludur.")]
+    [Display(Name = "Veteriner Hekim")]
+    public int VeterinarianId { get; set; }
+
+    [Required(ErrorMessage = "Randevu tarihi zorunludur.")]
+    [Display(Name = "Randevu Tarihi")]
+    public DateOnly Date { get; set; }
+
+    [Required(ErrorMessage = "Randevu saati zorunludur.")]
+    [Display(Name = "Randevu Saati")]
+    public TimeOnly Time { get; set; }
+
+    [MaxLength(500)]
+    [Display(Name = "Hasta Sahibi Notu")]
+    public string? OwnerNote { get; set; }
+}
+
 public sealed class AvailabilityDayInput
 {
     public DayOfWeek DayOfWeek { get; set; }

@@ -16,7 +16,12 @@ public sealed class AppointmentAndIdorServiceTests
     {
         public DateTime UtcNow { get; init; } = new(2026, 12, 10, 7, 0, 0, DateTimeKind.Utc);
 
+        public DateTime NowLocal => new(2026, 12, 10, 10, 0, 0);
+
         public DateOnly TodayLocal { get; init; } = new(2026, 12, 10);
+
+        public DateTime ToTurkeyLocal(DateTime value) =>
+            value.Kind == DateTimeKind.Utc ? value.AddHours(3) : value;
     }
 
     [Fact]
@@ -193,6 +198,88 @@ public sealed class AppointmentAndIdorServiceTests
 
         var tampered = await tokenService.ValidateTokenAsync(rawToken[..^1] + (rawToken[^1] == 'a' ? 'b' : 'a'));
         Assert.Null(tampered);
+
+        await tokenService.RevokeTokenAsync(seed.Ahmet.Id);
+        Assert.Null(await tokenService.ValidateTokenAsync(rawToken));
+    }
+
+    [Fact]
+    public async Task AppointmentService_BlocksSamePetDoubleBookingPastCancelAndBadVaccineDate()
+    {
+        await using var conn = new SqliteConnection("Data Source=:memory:");
+        await conn.OpenAsync();
+        await using var db = CreateDb(conn);
+        var seed = await SeedBasicFixtureAsync(db);
+
+        // Give VetB Monday availability too so VetB is free when VetA is busy
+        db.VetAvailabilities.Add(new VetAvailability
+        {
+            VeterinarianId = seed.VetB.Id,
+            DayOfWeek = DayOfWeek.Monday,
+            StartTime = new TimeOnly(9, 0),
+            EndTime = new TimeOnly(17, 0),
+            IsAvailable = true
+        });
+        await db.SaveChangesAsync();
+
+        var service = new AppointmentService(db, new FixedClock());
+
+        // 1. Book Pamuk with VetA at Monday 10:00-10:30
+        var first = await service.CreateAppointmentAsync(
+            new CreateAppointmentCommand(seed.AhmetPet.Id, seed.Checkup30Min.Id, seed.VetA.Id, new DateTime(2026, 12, 14, 10, 0, 0), null),
+            seed.Ahmet.Id,
+            isAdmin: false);
+        Assert.True(first.Succeeded);
+
+        // 2. Trying to book the SAME pet (Pamuk) with VetB at 10:00-10:30 must fail as conflict
+        var samePetOverlap = await service.CreateAppointmentAsync(
+            new CreateAppointmentCommand(seed.AhmetPet.Id, seed.Checkup30Min.Id, seed.VetB.Id, new DateTime(2026, 12, 14, 10, 0, 0), null),
+            seed.Ahmet.Id,
+            isAdmin: false);
+        Assert.False(samePetOverlap.Succeeded);
+        Assert.True(samePetOverlap.IsConflict);
+
+        // 3. Reschedule to 13:00 succeeds
+        var rescheduled = await service.RescheduleAppointmentAsync(
+            first.Appointment!.Id,
+            seed.Checkup30Min.Id,
+            seed.VetA.Id,
+            new DateTime(2026, 12, 14, 13, 0, 0),
+            "Saat güncellendi",
+            seed.Ahmet.Id,
+            isAdmin: true);
+        Assert.True(rescheduled.Succeeded);
+        Assert.Equal(new DateTime(2026, 12, 14, 13, 0, 0), rescheduled.Appointment!.StartAt);
+
+        // 4. Approve then reject bad vaccine next-due date earlier than appointment date
+        await service.DecideAppointmentAsync(first.Appointment.Id, true, null, seed.VetAUser.Id, isAdmin: false);
+        var badVaccineDate = await service.CompleteAppointmentWithNoteAsync(
+            first.Appointment.Id,
+            "Muayene yapıldı",
+            "Kuduz Aşısı",
+            new DateOnly(2026, 12, 1),
+            seed.VetAUser.Id,
+            isAdmin: false);
+        Assert.False(badVaccineDate.Succeeded);
+
+        // 5. Past appointment cannot be cancelled by member
+        var pastAppt = new Appointment
+        {
+            ClinicId = seed.Clinic.Id,
+            PetId = seed.AhmetPet.Id,
+            VeterinarianId = seed.VetA.Id,
+            ServiceItemId = seed.Checkup30Min.Id,
+            StartAt = new DateTime(2026, 12, 9, 10, 0, 0),
+            EndAt = new DateTime(2026, 12, 9, 10, 30, 0),
+            DurationMinutes = 30,
+            Price = 750m,
+            Status = AppointmentStatus.Approved
+        };
+        db.Appointments.Add(pastAppt);
+        await db.SaveChangesAsync();
+
+        var cancelPast = await service.CancelAppointmentAsync(pastAppt.Id, seed.Ahmet.Id, isAdmin: false);
+        Assert.False(cancelPast.Succeeded);
     }
 
     private static ApplicationDbContext CreateDb(SqliteConnection connection)

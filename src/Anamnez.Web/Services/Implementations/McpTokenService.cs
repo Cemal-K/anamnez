@@ -34,6 +34,18 @@ public sealed class McpTokenService : IMcpTokenService
         return rawToken;
     }
 
+    public async Task RevokeTokenAsync(string userId, CancellationToken cancellationToken = default)
+    {
+        var user = await _db.Users.FirstOrDefaultAsync(u => u.Id == userId, cancellationToken)
+            ?? throw new InvalidOperationException("Kullanıcı bulunamadı.");
+
+        user.McpTokenHash = null;
+        user.McpTokenHint = null;
+        user.McpTokenCreatedAtUtc = null;
+
+        await _db.SaveChangesAsync(cancellationToken);
+    }
+
     public async Task<ApplicationUser?> ValidateTokenAsync(string rawToken, CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(rawToken) || !rawToken.StartsWith("anm_", StringComparison.Ordinal))

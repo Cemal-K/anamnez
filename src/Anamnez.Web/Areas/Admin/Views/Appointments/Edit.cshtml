@@ -1,0 +1,76 @@
+@model AdminEditAppointmentViewModel
+@{
+    ViewData["Title"] = $"Randevu #{Model.Id} Düzenle";
+}
+
+<partial name="_AdminNav" />
+
+<div class="row g-4">
+    <div class="col-lg-7">
+        <div class="surface-card p-4">
+            <h1 class="h5 fw-bold mb-1">Randevu Planlamasını Düzenle (#@Model.Id)</h1>
+            <p class="small text-secondary mb-3">
+                <strong>Hasta:</strong> @Model.PetDisplay · <strong>Mevcut Durum:</strong> @Model.CurrentStatusLabel
+            </p>
+
+            <form asp-action="Edit" asp-route-id="@Model.Id" method="post" novalidate
+                  data-booking-form="true"
+                  data-service-vet-map="@ViewBag.ServiceVetMapJson">
+                <input type="hidden" asp-for="Id" />
+                <input type="hidden" asp-for="PetDisplay" />
+                <input type="hidden" asp-for="CurrentStatusLabel" />
+                <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2 small"></div>
+
+                <div class="mb-3">
+                    <label asp-for="ServiceItemId" class="form-label fw-medium"></label>
+                    <select asp-for="ServiceItemId" asp-items="ViewBag.Services" class="form-select" id="serviceSelect"></select>
+                    <span asp-validation-for="ServiceItemId" class="text-danger small"></span>
+                </div>
+
+                <div class="mb-3">
+                    <label asp-for="VeterinarianId" class="form-label fw-medium"></label>
+                    <select asp-for="VeterinarianId" asp-items="ViewBag.Veterinarians" class="form-select" id="vetSelect"></select>
+                    <span asp-validation-for="VeterinarianId" class="text-danger small"></span>
+                </div>
+
+                <div class="row g-3 mb-3">
+                    <div class="col-md-6">
+                        <label asp-for="Date" class="form-label fw-medium"></label>
+                        <input asp-for="Date" type="date" class="form-control tabular-nums" id="dateInput" />
+                        <span asp-validation-for="Date" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-6">
+                        <label asp-for="Time" class="form-label fw-medium"></label>
+                        <input asp-for="Time" type="time" step="1800" class="form-control tabular-nums" id="timeInput" />
+                        <span asp-validation-for="Time" class="text-danger small"></span>
+                    </div>
+                </div>
+
+                <div class="mb-4">
+                    <label asp-for="OwnerNote" class="form-label fw-medium"></label>
+                    <textarea asp-for="OwnerNote" rows="2" class="form-control"></textarea>
+                    <span asp-validation-for="OwnerNote" class="text-danger small"></span>
+                </div>
+
+                <div class="d-flex gap-2">
+                    <button type="submit" class="btn btn-brand fw-semibold">Değişiklikleri Kaydet</button>
+                    <a asp-action="Index" class="btn btn-outline-secondary">İptal</a>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="col-lg-5">
+        <div class="surface-card p-4 h-100">
+            <h2 class="h6 fw-bold mb-2">Uygun Hekim ve Boş Saatler</h2>
+            <p class="small text-secondary mb-3">Bir saat butonuna tıklayarak yeni zamanı seçebilirsiniz.</p>
+            <div id="slotsContainer" class="small text-secondary">
+                Hizmet ve tarih seçildiğinde uygun saatler yüklenecektir.
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

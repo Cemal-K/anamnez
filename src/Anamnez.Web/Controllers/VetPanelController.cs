@@ -9,7 +9,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace Anamnez.Web.Controllers;
 
-[Authorize(Roles = $"{RoleNames.Veterinarian},{RoleNames.Admin}")]
+[Authorize(Roles = RoleNames.Veterinarian)]
 public sealed class VetPanelController : Controller
 {
     private readonly IAppointmentService _appointmentService;

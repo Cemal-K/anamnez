@@ -55,7 +55,18 @@ public sealed class ServicesController : Controller
             return View("Form", model);
         }
 
-        _db.ServiceItems.Add(model);
+        var entity = new ServiceItem
+        {
+            ClinicId = model.ClinicId,
+            Name = model.Name.Trim(),
+            Category = model.Category.Trim(),
+            Description = model.Description?.Trim(),
+            DurationMinutes = model.DurationMinutes,
+            Price = model.Price,
+            IsActive = model.IsActive
+        };
+
+        _db.ServiceItems.Add(entity);
         await _db.SaveChangesAsync(cancellationToken);
         TempData["SuccessMessage"] = "Hizmet tanımı eklendi.";
         return RedirectToAction(nameof(Index));
@@ -100,6 +111,7 @@ public sealed class ServicesController : Controller
             return NotFound();
         }
 
+        var clinicChanged = existing.ClinicId != model.ClinicId;
         existing.ClinicId = model.ClinicId;
         existing.Name = model.Name.Trim();
         existing.Category = model.Category.Trim();
@@ -107,6 +119,17 @@ public sealed class ServicesController : Controller
         existing.DurationMinutes = model.DurationMinutes;
         existing.Price = model.Price;
         existing.IsActive = model.IsActive;
+
+        if (clinicChanged)
+        {
+            var staleVetLinks = await _db.VeterinarianServices
+                .Where(vs => vs.ServiceItemId == existing.Id && vs.Veterinarian!.ClinicId != model.ClinicId)
+                .ToListAsync(cancellationToken);
+            if (staleVetLinks.Count > 0)
+            {
+                _db.VeterinarianServices.RemoveRange(staleVetLinks);
+            }
+        }
 
         await _db.SaveChangesAsync(cancellationToken);
         TempData["SuccessMessage"] = "Hizmet tanımı güncellendi.";

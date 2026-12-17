@@ -17,8 +17,19 @@ public interface IAppointmentService
         bool isAdmin,
         CancellationToken cancellationToken = default);
 
+    Task<AppointmentOperationResult> RescheduleAppointmentAsync(
+        int appointmentId,
+        int serviceItemId,
+        int veterinarianId,
+        DateTime newStartAt,
+        string? ownerNote,
+        string callerUserId,
+        bool isAdmin,
+        CancellationToken cancellationToken = default);
+
     Task<IReadOnlyList<AppointmentSummaryDto>> GetAppointmentsForMemberAsync(
         string ownerId,
+        int? take = null,
         CancellationToken cancellationToken = default);
 
     Task<(ResourceAccessStatus Status, AppointmentSummaryDto? Appointment)> GetAppointmentDetailAsync(

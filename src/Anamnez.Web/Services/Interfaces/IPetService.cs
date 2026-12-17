@@ -27,6 +27,12 @@ public interface IPetService
         string petName,
         CancellationToken cancellationToken = default);
 
+    Task<(Pet? Match, IReadOnlyList<PetSummaryDto> AmbiguousMatches)> ResolveOwnerPetAsync(
+        string ownerId,
+        string petName,
+        int? petId = null,
+        CancellationToken cancellationToken = default);
+
     Task<(ResourceAccessStatus Status, Pet? Entity)> GetEditablePetAsync(
         int petId,
         string callerUserId,

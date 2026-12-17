@@ -28,7 +28,7 @@ public class Pet : BaseEntity
     [Display(Name = "Doğum Tarihi")]
     public DateOnly BirthDate { get; set; }
 
-    [Range(typeof(decimal), "0.05", "250", ErrorMessage = "Kilo 0.05 ile 250 kg arasında olmalıdır.")]
+    [Range(0.05, 250, ErrorMessage = "Kilo 0,05 ile 250 kg arasında olmalıdır.")]
     [Display(Name = "Kilo (kg)")]
     public decimal WeightKg { get; set; }
 

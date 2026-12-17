@@ -1,6 +1,7 @@
 using Anamnez.Web.Data;
 using Anamnez.Web.Domain.Constants;
 using Anamnez.Web.Domain.Entities;
+using Anamnez.Web.Services.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
@@ -13,10 +14,12 @@ namespace Anamnez.Web.Areas.Admin.Controllers;
 public sealed class VaccinationsController : Controller
 {
     private readonly ApplicationDbContext _db;
+    private readonly IDateTimeProvider _clock;
 
-    public VaccinationsController(ApplicationDbContext db)
+    public VaccinationsController(ApplicationDbContext db, IDateTimeProvider clock)
     {
         _db = db;
+        _clock = clock;
     }
 
     [HttpGet]
@@ -38,10 +41,11 @@ public sealed class VaccinationsController : Controller
     public async Task<IActionResult> Create(CancellationToken cancellationToken)
     {
         await PopulateLookupsAsync(null, null, cancellationToken);
+        var today = _clock.TodayLocal;
         return View("Form", new VaccinationRecord
         {
-            AdministeredDate = DateOnly.FromDateTime(DateTime.Now),
-            NextDueDate = DateOnly.FromDateTime(DateTime.Now.AddYears(1))
+            AdministeredDate = today,
+            NextDueDate = today.AddYears(1)
         });
     }
 
@@ -49,10 +53,7 @@ public sealed class VaccinationsController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Create(VaccinationRecord model, CancellationToken cancellationToken)
     {
-        if (model.NextDueDate.HasValue && model.NextDueDate.Value < model.AdministeredDate)
-        {
-            ModelState.AddModelError(nameof(VaccinationRecord.NextDueDate), "Sonraki doz tarihi uygulama tarihinden önce olamaz.");
-        }
+        await ValidateForeignKeysAndDatesAsync(model, cancellationToken);
 
         if (!ModelState.IsValid)
         {
@@ -60,7 +61,18 @@ public sealed class VaccinationsController : Controller
             return View("Form", model);
         }
 
-        _db.VaccinationRecords.Add(model);
+        var entity = new VaccinationRecord
+        {
+            PetId = model.PetId,
+            VeterinarianId = model.VeterinarianId,
+            VaccineName = model.VaccineName.Trim(),
+            AdministeredDate = model.AdministeredDate,
+            NextDueDate = model.NextDueDate,
+            BatchNumber = model.BatchNumber?.Trim(),
+            Notes = model.Notes?.Trim()
+        };
+
+        _db.VaccinationRecords.Add(entity);
         await _db.SaveChangesAsync(cancellationToken);
         TempData["SuccessMessage"] = "Aşı kaydı eklendi.";
         return RedirectToAction(nameof(Index));
@@ -88,10 +100,7 @@ public sealed class VaccinationsController : Controller
             return BadRequest();
         }
 
-        if (model.NextDueDate.HasValue && model.NextDueDate.Value < model.AdministeredDate)
-        {
-            ModelState.AddModelError(nameof(VaccinationRecord.NextDueDate), "Sonraki doz tarihi uygulama tarihinden önce olamaz.");
-        }
+        await ValidateForeignKeysAndDatesAsync(model, cancellationToken);
 
         if (!ModelState.IsValid)
         {
@@ -151,5 +160,24 @@ public sealed class VaccinationsController : Controller
 
         ViewBag.Pets = new SelectList(pets, "Id", "Label", selectedPetId);
         ViewBag.Veterinarians = new SelectList(vets, "Id", "Label", selectedVetId);
+    }
+
+    private async Task ValidateForeignKeysAndDatesAsync(VaccinationRecord model, CancellationToken cancellationToken)
+    {
+        if (model.NextDueDate.HasValue && model.NextDueDate.Value < model.AdministeredDate)
+        {
+            ModelState.AddModelError(nameof(VaccinationRecord.NextDueDate), "Sonraki doz tarihi uygulama tarihinden önce olamaz.");
+        }
+
+        if (!await _db.Pets.AnyAsync(p => p.Id == model.PetId, cancellationToken))
+        {
+            ModelState.AddModelError(nameof(VaccinationRecord.PetId), "Geçerli bir evcil hayvan seçiniz.");
+        }
+
+        if (model.VeterinarianId.HasValue &&
+            !await _db.Veterinarians.AnyAsync(v => v.Id == model.VeterinarianId.Value, cancellationToken))
+        {
+            ModelState.AddModelError(nameof(VaccinationRecord.VeterinarianId), "Geçerli bir veteriner hekim seçiniz.");
+        }
     }
 }

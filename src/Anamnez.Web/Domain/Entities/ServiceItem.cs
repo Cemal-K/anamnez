@@ -27,7 +27,7 @@ public class ServiceItem : BaseEntity
     [Display(Name = "Süre (Dakika)")]
     public int DurationMinutes { get; set; } = 30;
 
-    [Range(typeof(decimal), "0", "100000", ErrorMessage = "Ücret 0 veya pozitif bir değer olmalıdır.")]
+    [Range(0, 100000, ErrorMessage = "Ücret 0 ile 100.000 TL arasında olmalıdır.")]
     [Display(Name = "Ücret (TL)")]
     public decimal Price { get; set; }
 

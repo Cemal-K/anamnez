@@ -13,6 +13,8 @@
         <a asp-action="Index" asp-route-status="@AppointmentStatus.Pending" class="btn btn-sm @(selected == AppointmentStatus.Pending ? "btn-warning" : "btn-outline-secondary")">Bekleyenler</a>
         <a asp-action="Index" asp-route-status="@AppointmentStatus.Approved" class="btn btn-sm @(selected == AppointmentStatus.Approved ? "btn-primary" : "btn-outline-secondary")">Onaylananlar</a>
         <a asp-action="Index" asp-route-status="@AppointmentStatus.Completed" class="btn btn-sm @(selected == AppointmentStatus.Completed ? "btn-success" : "btn-outline-secondary")">Tamamlananlar</a>
+        <a asp-action="Index" asp-route-status="@AppointmentStatus.Rejected" class="btn btn-sm @(selected == AppointmentStatus.Rejected ? "btn-danger" : "btn-outline-secondary")">Reddedilenler</a>
+        <a asp-action="Index" asp-route-status="@AppointmentStatus.Cancelled" class="btn btn-sm @(selected == AppointmentStatus.Cancelled ? "btn-secondary" : "btn-outline-secondary")">İptal Edilenler</a>
     </div>
 </div>
 
@@ -73,8 +75,12 @@
                                         <button type="submit" class="btn btn-outline-warning btn-sm">Reddet</button>
                                     </form>
                                 }
+                                @if (a.Status is AppointmentStatus.Pending or AppointmentStatus.Approved)
+                                {
+                                    <a asp-action="Edit" asp-route-id="@a.Id" class="btn btn-outline-secondary btn-sm">Düzenle</a>
+                                }
                                 <form asp-action="Delete" asp-route-id="@a.Id" method="post" class="d-inline"
-                                      onsubmit="return confirm('Randevu kaydını silmek istediğinize emin misiniz?');">
+                                      data-confirm="Randevu kaydını silmek istediğinize emin misiniz?">
                                     <button type="submit" class="btn btn-outline-danger btn-sm">Sil</button>
                                 </form>
                             </div>

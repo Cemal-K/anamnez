@@ -1,4 +1,4 @@
-@model IReadOnlyList<Clinic>
+@model IReadOnlyList<AdminClinicListItemViewModel>
 @{
     ViewData["Title"] = "Klinik Yönetimi";
 }
@@ -30,7 +30,7 @@
                         <td class="fw-semibold">@c.Name</td>
                         <td class="small">@c.Address<br /><span class="text-secondary tabular-nums">@c.Phone</span></td>
                         <td class="tabular-nums small">@c.OpeningTime.ToString("HH:mm") - @c.ClosingTime.ToString("HH:mm")</td>
-                        <td class="small tabular-nums">@c.Services.Count hizmet · @c.Veterinarians.Count hekim</td>
+                        <td class="small tabular-nums">@c.ServiceCount hizmet · @c.VeterinarianCount hekim</td>
                         <td>
                             <span class="badge @(c.IsActive ? "text-bg-success" : "text-bg-secondary")">
                                 @(c.IsActive ? "Aktif" : "Pasif")
@@ -39,7 +39,7 @@
                         <td class="text-end">
                             <a asp-action="Edit" asp-route-id="@c.Id" class="btn btn-outline-secondary btn-sm">Düzenle</a>
                             <form asp-action="Delete" asp-route-id="@c.Id" method="post" class="d-inline"
-                                  onsubmit="return confirm('Bu kliniği silmek istediğinize emin misiniz?');">
+                                  data-confirm="Bu kliniği silmek istediğinize emin misiniz?">
                                 <button type="submit" class="btn btn-outline-danger btn-sm">Sil</button>
                             </form>
                         </td>

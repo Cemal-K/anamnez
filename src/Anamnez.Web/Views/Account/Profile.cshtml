@@ -45,7 +45,7 @@
                     Aktif Anahtar Özeti: <code class="tabular-nums">@Model.McpTokenHint</code>
                     @if (Model.McpTokenCreatedAtUtc.HasValue)
                     {
-                        <span class="text-secondary tabular-nums">(@Model.McpTokenCreatedAtUtc.Value.ToLocalTime().ToString("dd.MM.yyyy HH:mm"))</span>
+                        <span class="text-secondary tabular-nums">(@Model.McpTokenCreatedAtUtc.Value.ToString("dd.MM.yyyy HH:mm"))</span>
                     }
                 </p>
             }
@@ -54,11 +54,20 @@
                 <p class="small text-secondary my-3">Henüz oluşturulmuş bir MCP erişim anahtarınız bulunmuyor.</p>
             }
 
-            <form asp-action="GenerateMcpToken" method="post" class="mb-3">
-                <button type="submit" class="btn btn-brand btn-sm fw-semibold" id="generateTokenBtn">
-                    @(string.IsNullOrEmpty(Model.McpTokenHint) ? "Kişisel MCP Anahtarı Üret" : "Anahtarı Yenile (Eskisini İptal Eder)")
-                </button>
-            </form>
+            <div class="d-flex flex-wrap gap-2 mb-3">
+                <form asp-action="GenerateMcpToken" method="post" class="d-inline">
+                    <button type="submit" class="btn btn-brand btn-sm fw-semibold" id="generateTokenBtn">
+                        @(string.IsNullOrEmpty(Model.McpTokenHint) ? "Kişisel MCP Anahtarı Üret" : "Anahtarı Yenile (Eskisini İptal Eder)")
+                    </button>
+                </form>
+                @if (!string.IsNullOrEmpty(Model.McpTokenHint))
+                {
+                    <form asp-action="RevokeMcpToken" method="post" class="d-inline"
+                          data-confirm="Aktif MCP erişim anahtarınızı iptal etmek istediğinize emin misiniz?">
+                        <button type="submit" class="btn btn-outline-danger btn-sm">Anahtarı İptal Et</button>
+                    </form>
+                }
+            </div>
 
             <div class="small">
                 <div class="fw-semibold mb-1">MCP Sunucu Bağlantı Bilgileri (Streamable HTTP):</div>
@@ -90,55 +99,5 @@ Header: Authorization: Bearer @(Model.NewlyGeneratedToken ?? "<kisisel_mcp_anaht
             <button type="button" class="btn btn-outline-secondary btn-sm" id="btnCallSlots">uygun_saatler Çağır</button>
         </div>
     </div>
-    <pre id="mcpResponseOutput" class="bg-light border rounded p-3 mb-0 small tabular-nums" style="max-height: 320px; overflow: auto;">Bir araç butonuna tıkladığınızda /mcp JSON-RPC yanıtı burada görüntülenecektir.</pre>
+    <pre id="mcpResponseOutput" class="bg-light border rounded p-3 mb-0 small tabular-nums mcp-console-output">Bir araç butonuna tıkladığınızda /mcp JSON-RPC yanıtı burada görüntülenecektir.</pre>
 </div>
-
-@section Scripts {
-    <script>
-        (function () {
-            const tokenInput = document.getElementById('mcpTokenInput');
-            const petInput = document.getElementById('mcpPetNameInput');
-            const out = document.getElementById('mcpResponseOutput');
-
-            async function sendMcp(method, params) {
-                const token = (tokenInput.value || '').trim();
-                out.textContent = 'İstek /mcp ucuna gönderiliyor...';
-                const headers = {
-                    'Content-Type': 'application/json',
-                    'Accept': 'application/json, text/event-stream'
-                };
-                if (token) {
-                    headers['Authorization'] = 'Bearer ' + token;
-                }
-                const resp = await fetch('/mcp', {
-                    method: 'POST',
-                    headers,
-                    body: JSON.stringify({ jsonrpc: '2.0', id: Date.now(), method, params })
-                });
-                const raw = await resp.text();
-                let formatted = raw;
-                const dataLine = raw.split(/\r?\n/).find(l => l.startsWith('data: '));
-                if (dataLine) {
-                    try {
-                        const rpc = JSON.parse(dataLine.slice(6));
-                        const innerText = rpc?.result?.content?.[0]?.text;
-                        if (innerText && (innerText.startsWith('{') || innerText.startsWith('['))) {
-                            rpc.result.content[0].parsedJson = JSON.parse(innerText);
-                            delete rpc.result.content[0].text;
-                        }
-                        formatted = JSON.stringify(rpc, null, 2);
-                    } catch { /* keep raw */ }
-                }
-                out.textContent = `HTTP ${resp.status} (Streamable HTTP /mcp)\n` + formatted;
-            }
-
-            document.getElementById('btnListTools')?.addEventListener('click', () => sendMcp('tools/list', {}));
-            document.getElementById('btnCallVox')?.addEventListener('click', () =>
-                sendMcp('tools/call', { name: 'asi_takvimi', arguments: { hayvanAdi: petInput.value || 'Pamuk' } }));
-            document.getElementById('btnCallSlots')?.addEventListener('click', () => {
-                const d = new Date(Date.now() + 86400000 * 4).toISOString().slice(0, 10);
-                sendMcp('tools/call', { name: 'uygun_saatler', arguments: { hizmetId: 1, tarih: d } });
-            });
-        })();
-    </script>
-}

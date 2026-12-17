@@ -47,7 +47,7 @@
                         <td class="text-end">
                             <a asp-action="Edit" asp-route-id="@s.Id" class="btn btn-outline-secondary btn-sm">Düzenle</a>
                             <form asp-action="Delete" asp-route-id="@s.Id" method="post" class="d-inline"
-                                  onsubmit="return confirm('Bu hizmeti silmek istediğinize emin misiniz?');">
+                                  data-confirm="Bu hizmeti silmek istediğinize emin misiniz?">
                                 <button type="submit" class="btn btn-outline-danger btn-sm">Sil</button>
                             </form>
                         </td>

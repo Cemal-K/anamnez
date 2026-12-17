@@ -13,7 +13,7 @@
         <div class="d-flex gap-2">
             <a asp-action="Edit" asp-route-id="@Model.Id" class="btn btn-outline-secondary btn-sm">Bilgileri Düzenle</a>
             <form asp-action="Delete" asp-route-id="@Model.Id" method="post" class="d-inline"
-                  onsubmit="return confirm('Bu evcil hayvan kaydını silmek istediğinize emin misiniz?');">
+                  data-confirm="Bu evcil hayvan kaydını silmek istediğinize emin misiniz?">
                 <button type="submit" class="btn btn-outline-danger btn-sm">Sil</button>
             </form>
         </div>

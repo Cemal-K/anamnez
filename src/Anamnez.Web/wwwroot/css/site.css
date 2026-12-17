@@ -1,11 +1,28 @@
-:root {
+:root,
+[data-bs-theme="light"] {
     --surface-bg: oklch(0.985 0.004 195);
-    --surface-card: oklch(1 0 0);
-    --surface-border: oklch(0.90 0.012 205);
+    --surface-card: #ffffff;
+    --surface-subtle: #f3f6f8;
+    --surface-hover: #e9eff2;
+    --surface-border: #dce4e8;
     --brand-primary: #0d5c56;
     --brand-primary-hover: #094742;
+    --brand-accent-text: #0d5c56;
     --text-main: #1b2430;
     --text-muted-accessible: #4a5565;
+}
+
+[data-bs-theme="dark"] {
+    --surface-bg: #13171b;
+    --surface-card: #1b2127;
+    --surface-subtle: #222a32;
+    --surface-hover: #2a343f;
+    --surface-border: #2f3b47;
+    --brand-primary: #147a72;
+    --brand-primary-hover: #199187;
+    --brand-accent-text: #5eead4;
+    --text-main: #edf2f7;
+    --text-muted-accessible: #a8b5c4;
 }
 
 html,
@@ -37,7 +54,7 @@ p {
 .site-footer,
 .surface-card {
     background-color: var(--surface-card);
-    border-color: var(--surface-border);
+    border-color: var(--surface-border) !important;
 }
 
 .surface-card {
@@ -46,12 +63,17 @@ p {
 }
 
 .navbar-brand {
-    color: var(--brand-primary);
+    color: var(--brand-accent-text);
     letter-spacing: -0.02em;
 }
 
+.navbar-brand:hover,
+.navbar-brand:focus-visible {
+    color: var(--brand-accent-text);
+}
+
 .tracking-label {
-    color: var(--brand-primary);
+    color: var(--brand-accent-text);
     letter-spacing: 0.06em;
 }
 
@@ -68,6 +90,102 @@ p {
     color: #ffffff;
 }
 
+[data-bs-theme="light"] .btn-outline-secondary {
+    color: #3f4a59;
+    border-color: #9aa7b5;
+}
+
+[data-bs-theme="light"] .btn-outline-secondary:hover,
+[data-bs-theme="light"] .btn-outline-secondary.active {
+    background-color: #3f4a59;
+    border-color: #3f4a59;
+    color: #ffffff;
+}
+
 .tabular-nums {
     font-variant-numeric: tabular-nums;
+}
+
+.mcp-console-output {
+    max-height: 320px;
+    overflow: auto;
+}
+
+/* Dark Mode Overrides for Bootstrap Utilities */
+[data-bs-theme="dark"] .bg-light,
+[data-bs-theme="dark"] .bg-white {
+    background-color: var(--surface-subtle) !important;
+    color: var(--text-main) !important;
+}
+
+[data-bs-theme="dark"] .text-dark {
+    color: var(--text-main) !important;
+}
+
+[data-bs-theme="dark"] .text-bg-light {
+    background-color: var(--surface-subtle) !important;
+    color: var(--text-main) !important;
+}
+
+[data-bs-theme="dark"] .table {
+    --bs-table-bg: transparent;
+    --bs-table-color: var(--text-main);
+    --bs-table-border-color: var(--surface-border);
+}
+
+[data-bs-theme="dark"] .table-light {
+    --bs-table-bg: var(--surface-subtle);
+    --bs-table-color: var(--text-main);
+    --bs-table-border-color: var(--surface-border);
+}
+
+[data-bs-theme="dark"] .btn-light {
+    background-color: var(--surface-subtle);
+    border-color: var(--surface-border);
+    color: var(--text-main);
+}
+
+[data-bs-theme="dark"] .btn-light:hover {
+    background-color: var(--surface-hover);
+    color: var(--text-main);
+}
+
+[data-bs-theme="dark"] .btn-dark {
+    background-color: var(--brand-primary);
+    border-color: var(--brand-primary);
+    color: #ffffff;
+}
+
+[data-bs-theme="dark"] .btn-outline-secondary {
+    color: #cfd8e3;
+    border-color: #465463;
+}
+
+[data-bs-theme="dark"] .btn-outline-secondary:hover,
+[data-bs-theme="dark"] .btn-outline-secondary.active {
+    background-color: var(--surface-hover);
+    border-color: #607285;
+    color: #ffffff;
+}
+
+[data-bs-theme="dark"] .form-control,
+[data-bs-theme="dark"] .form-select {
+    background-color: var(--surface-subtle);
+    border-color: var(--surface-border);
+    color: var(--text-main);
+}
+
+[data-bs-theme="dark"] .form-control:focus,
+[data-bs-theme="dark"] .form-select:focus {
+    background-color: var(--surface-subtle);
+    border-color: var(--brand-accent-text);
+    color: var(--text-main);
+}
+
+[data-bs-theme="dark"] .border {
+    border-color: var(--surface-border) !important;
+}
+
+[data-bs-theme="dark"] code {
+    color: var(--brand-accent-text);
 }

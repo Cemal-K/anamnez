@@ -1,6 +1,7 @@
 using Anamnez.Web.Data;
 using Anamnez.Web.Domain.Constants;
 using Anamnez.Web.Domain.Entities;
+using Anamnez.Web.ViewModels;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -23,9 +24,17 @@ public sealed class ClinicsController : Controller
     {
         var clinics = await _db.Clinics
             .AsNoTracking()
-            .Include(c => c.Services)
-            .Include(c => c.Veterinarians)
             .OrderBy(c => c.Name)
+            .Select(c => new AdminClinicListItemViewModel(
+                c.Id,
+                c.Name,
+                c.Address,
+                c.Phone,
+                c.OpeningTime,
+                c.ClosingTime,
+                c.IsActive,
+                c.Services.Count,
+                c.Veterinarians.Count))
             .ToListAsync(cancellationToken);
 
         return View(clinics);
@@ -51,7 +60,18 @@ public sealed class ClinicsController : Controller
             return View("Form", model);
         }
 
-        _db.Clinics.Add(model);
+        var entity = new Clinic
+        {
+            Name = model.Name.Trim(),
+            Address = model.Address.Trim(),
+            Phone = model.Phone.Trim(),
+            Description = model.Description?.Trim(),
+            OpeningTime = model.OpeningTime,
+            ClosingTime = model.ClosingTime,
+            IsActive = model.IsActive
+        };
+
+        _db.Clinics.Add(entity);
         await _db.SaveChangesAsync(cancellationToken);
         TempData["SuccessMessage"] = "Klinik kaydı oluşturuldu.";
         return RedirectToAction(nameof(Index));

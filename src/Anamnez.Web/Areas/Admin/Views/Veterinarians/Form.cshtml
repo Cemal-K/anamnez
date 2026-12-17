@@ -53,7 +53,7 @@
                     <span asp-validation-for="Biography" class="text-danger small"></span>
                 </div>
 
-                @if (!isEdit)
+                @if (!isEdit || string.IsNullOrWhiteSpace(Model.AccountEmail))
                 {
                     <div class="row g-3 mb-3">
                         <div class="col-md-7">
@@ -63,8 +63,16 @@
                         </div>
                         <div class="col-md-5">
                             <label asp-for="AccountPassword" class="form-label fw-medium"></label>
-                            <input asp-for="AccountPassword" class="form-control" placeholder="Varsayılan: vet123" />
+                            <input asp-for="AccountPassword" class="form-control" placeholder="En az 4 karakter" />
+                            <span asp-validation-for="AccountPassword" class="text-danger small"></span>
                         </div>
+                    </div>
+                }
+                else
+                {
+                    <div class="mb-3 small text-secondary">
+                        <strong>Bağlı Hekim Hesabı:</strong> <code class="tabular-nums">@Model.AccountEmail</code>
+                        <input type="hidden" asp-for="AccountEmail" />
                     </div>
                 }
 
@@ -141,19 +149,4 @@
 
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />
-    <script>
-        (function () {
-            const select = document.getElementById('clinicSelect');
-            if (!select) return;
-            function filterServices() {
-                const cid = select.value;
-                document.querySelectorAll('.service-option').forEach(el => {
-                    const match = el.getAttribute('data-clinic-id') === cid;
-                    el.style.display = match ? '' : 'none';
-                });
-            }
-            select.addEventListener('change', filterServices);
-            filterServices();
-        })();
-    </script>
 }

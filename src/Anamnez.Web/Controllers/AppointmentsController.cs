@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using System.Text.Json;
 using Anamnez.Web.Data;
 using Anamnez.Web.Domain.Constants;
 using Anamnez.Web.DTOs;
@@ -32,7 +33,7 @@ public sealed class AppointmentsController : Controller
     [Authorize(Roles = $"{RoleNames.Member},{RoleNames.Admin}")]
     public async Task<IActionResult> Index(CancellationToken cancellationToken)
     {
-        var items = await _appointmentService.GetAppointmentsForMemberAsync(GetUserId(), cancellationToken);
+        var items = await _appointmentService.GetAppointmentsForMemberAsync(GetUserId(), cancellationToken: cancellationToken);
         return View(items);
     }
 
@@ -174,13 +175,19 @@ public sealed class AppointmentsController : Controller
             .Select(v => new
             {
                 v.Id,
-                Label = $"{v.Title} {v.FullName} ({v.Clinic!.Name} · {v.Specialties})"
+                Label = $"{v.Title} {v.FullName} ({v.Clinic!.Name} · {v.Specialties})",
+                ServiceIds = v.VeterinarianServices.Select(vs => vs.ServiceItemId).ToList()
             })
             .ToListAsync(cancellationToken);
+
+        var serviceToVets = services.ToDictionary(
+            s => s.Id,
+            s => vets.Where(v => v.ServiceIds.Contains(s.Id)).Select(v => v.Id).ToList());
 
         ViewBag.Pets = new SelectList(pets, "Id", "Label", model.PetId);
         ViewBag.Services = new SelectList(services, "Id", "Label", model.ServiceItemId);
         ViewBag.Veterinarians = new SelectList(vets, "Id", "Label", model.VeterinarianId);
+        ViewBag.ServiceVetMapJson = JsonSerializer.Serialize(serviceToVets);
         ViewBag.HasAnyPets = pets.Count > 0;
     }
 

@@ -21,7 +21,9 @@
             }
             else
             {
-                <form asp-action="Create" method="post" novalidate>
+                <form asp-action="Create" method="post" novalidate
+                      data-booking-form="true"
+                      data-service-vet-map="@ViewBag.ServiceVetMapJson">
                     <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2 small"></div>
 
                     <div class="mb-3">
@@ -83,82 +85,4 @@
 
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />
-    <script>
-        (function () {
-            const serviceSelect = document.getElementById('serviceSelect');
-            const vetSelect = document.getElementById('vetSelect');
-            const dateInput = document.getElementById('dateInput');
-            const timeInput = document.getElementById('timeInput');
-            const container = document.getElementById('slotsContainer');
-            if (!serviceSelect || !dateInput || !container) return;
-
-            async function loadSlots() {
-                const serviceId = serviceSelect.value;
-                const dateVal = dateInput.value;
-                if (!serviceId || !dateVal) return;
-
-                container.textContent = 'Müsait saatler sorgulanıyor...';
-                try {
-                    const response = await fetch(`/api/v1/appointments/available-slots?serviceId=${encodeURIComponent(serviceId)}&date=${encodeURIComponent(dateVal)}`);
-                    if (!response.ok) {
-                        container.textContent = 'Seçilen tarih için uygun saat bilgisi alınamadı.';
-                        return;
-                    }
-                    const payload = await response.json();
-                    const list = payload.data || [];
-                    container.innerHTML = '';
-
-                    if (list.length === 0) {
-                        container.textContent = 'Bu hizmeti veren uygun hekim bulunamadı.';
-                        return;
-                    }
-
-                    list.forEach(vet => {
-                        const card = document.createElement('div');
-                        card.className = 'border rounded p-3 mb-2';
-
-                        const title = document.createElement('div');
-                        title.className = 'fw-semibold text-dark mb-1';
-                        title.textContent = `${vet.title} ${vet.veterinarianName}`;
-                        card.appendChild(title);
-
-                        const sub = document.createElement('div');
-                        sub.className = 'text-secondary mb-2 tabular-nums';
-                        sub.textContent = `${vet.clinicName} · ${vet.durationMinutes} dk · ${vet.price} TL`;
-                        card.appendChild(sub);
-
-                        if (!vet.openTimes || vet.openTimes.length === 0) {
-                            const empty = document.createElement('div');
-                            empty.className = 'text-danger';
-                            empty.textContent = 'Seçilen tarihte boş saat bulunmuyor.';
-                            card.appendChild(empty);
-                        } else {
-                            const wrap = document.createElement('div');
-                            wrap.className = 'd-flex flex-wrap gap-1';
-                            vet.openTimes.forEach(slot => {
-                                const btn = document.createElement('button');
-                                btn.type = 'button';
-                                btn.className = 'btn btn-outline-secondary btn-sm tabular-nums';
-                                btn.textContent = slot;
-                                btn.addEventListener('click', () => {
-                                    vetSelect.value = String(vet.veterinarianId);
-                                    timeInput.value = slot;
-                                });
-                                wrap.appendChild(btn);
-                            });
-                            card.appendChild(wrap);
-                        }
-
-                        container.appendChild(card);
-                    });
-                } catch {
-                    container.textContent = 'Saat listesi yüklenirken bağlantı kurulamadı; saati elle seçebilirsiniz.';
-                }
-            }
-
-            serviceSelect.addEventListener('change', loadSlots);
-            dateInput.addEventListener('change', loadSlots);
-            loadSlots();
-        })();
-    </script>
 }

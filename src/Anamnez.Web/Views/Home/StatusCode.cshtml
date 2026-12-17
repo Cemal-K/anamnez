@@ -1,0 +1,19 @@
+@{
+    var code = ViewBag.StatusCode as int? ?? 404;
+    ViewData["Title"] = code == 404 ? "Sayfa Bulunamadı" : $"Hata ({code})";
+}
+
+<div class="row justify-content-center py-5">
+    <div class="col-md-7 col-lg-6">
+        <div class="surface-card p-4 text-center">
+            <div class="display-5 fw-bold text-secondary tabular-nums mb-2">@code</div>
+            <h1 class="h4 fw-bold mb-2">
+                @(code == 404 ? "Aradığınız sayfa veya kayıt bulunamadı." : "İsteğiniz işlenirken bir sorun oluştu.")
+            </h1>
+            <p class="small text-secondary mb-4">
+                Bağlantı adresi değişmiş, kayıt silinmiş veya bu kaynağa erişim yetkiniz bulunmuyor olabilir.
+            </p>
+            <a asp-area="" asp-controller="Home" asp-action="Index" class="btn btn-brand btn-sm fw-semibold">Ana Sayfaya Dön</a>
+        </div>
+    </div>
+</div>

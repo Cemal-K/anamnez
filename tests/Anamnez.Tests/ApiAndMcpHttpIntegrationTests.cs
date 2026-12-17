@@ -2,7 +2,9 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Anamnez.Web.Data;
+using Anamnez.Web.Domain.Entities;
 using Anamnez.Web.Services.Interfaces;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -26,7 +28,8 @@ public sealed class ApiAndMcpHttpIntegrationTests : IAsyncLifetime
 
     public async Task InitializeAsync()
     {
-        _keepAliveConnection = new SqliteConnection("Data Source=anamnez_inttest;Mode=Memory;Cache=Shared");
+        const string testConnStr = "Data Source=anamnez_inttest;Mode=Memory;Cache=Shared";
+        _keepAliveConnection = new SqliteConnection(testConnStr);
         await _keepAliveConnection.OpenAsync();
 
         _factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
@@ -36,7 +39,7 @@ public sealed class ApiAndMcpHttpIntegrationTests : IAsyncLifetime
             {
                 services.RemoveAll<DbContextOptions<ApplicationDbContext>>();
                 services.AddDbContext<ApplicationDbContext>(opts =>
-                    opts.UseSqlite(_keepAliveConnection));
+                    opts.UseSqlite(testConnStr));
             });
         });
 
@@ -196,6 +199,189 @@ public sealed class ApiAndMcpHttpIntegrationTests : IAsyncLifetime
         var createBody = await createResp.Content.ReadAsStringAsync();
         Assert.Contains("true", createBody);
         Assert.Contains("Bekliyor", createBody);
+    }
+
+    [Fact]
+    public async Task PetCreateForm_HandlesTurkishAndDotDecimalsAndRejectsUnsafePhotoUrl()
+    {
+        using var client = _factory.CreateClient(new WebApplicationFactoryClientOptions
+        {
+            AllowAutoRedirect = false,
+            HandleCookies = true
+        });
+
+        // 1. Login as Ahmet via real MVC form with antiforgery token
+        var loginPage = await client.GetAsync("/Account/Login");
+        Assert.Equal(HttpStatusCode.OK, loginPage.StatusCode);
+        var loginToken = ExtractAntiforgeryToken(await loginPage.Content.ReadAsStringAsync());
+
+        var loginResp = await client.PostAsync("/Account/Login", new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["__RequestVerificationToken"] = loginToken,
+            ["Email"] = "ahmet.demir@ornek.com",
+            ["Password"] = "uye123",
+            ["RememberMe"] = "false"
+        }));
+        Assert.Equal(HttpStatusCode.Redirect, loginResp.StatusCode);
+
+        // 2. GET /Pets/Create must succeed (200 OK, no RangeAttribute tr-TR crash)
+        var createGet = await client.GetAsync("/Pets/Create");
+        Assert.Equal(HttpStatusCode.OK, createGet.StatusCode);
+        var createToken = ExtractAntiforgeryToken(await createGet.Content.ReadAsStringAsync());
+
+        // 3. POST /Pets/Create with Turkish comma decimal "3,5" -> persists exact 3.50m
+        var createPost = await client.PostAsync("/Pets/Create", new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["__RequestVerificationToken"] = createToken,
+            ["Name"] = "Duman",
+            ["Species"] = "Kedi",
+            ["Breed"] = "Tekir",
+            ["BirthDate"] = "2024-06-15",
+            ["WeightKg"] = "3,5",
+            ["PhotoUrl"] = "https://example.com/duman.jpg"
+        }));
+        Assert.Equal(HttpStatusCode.Redirect, createPost.StatusCode);
+
+        // 4. POST /Pets/Create with dot decimal "4.25" -> persists exact 4.25m (never 425m)
+        var createGet2 = await client.GetAsync("/Pets/Create");
+        var createToken2 = ExtractAntiforgeryToken(await createGet2.Content.ReadAsStringAsync());
+        var createPost2 = await client.PostAsync("/Pets/Create", new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["__RequestVerificationToken"] = createToken2,
+            ["Name"] = "Boncuk",
+            ["Species"] = "Kedi",
+            ["Breed"] = "British",
+            ["BirthDate"] = "2024-03-10",
+            ["WeightKg"] = "4.25",
+            ["PhotoUrl"] = ""
+        }));
+        Assert.Equal(HttpStatusCode.Redirect, createPost2.StatusCode);
+
+        // 5. POST /Pets/Create with javascript: PhotoUrl -> rejected (stays 200 with validation error)
+        var createGet3 = await client.GetAsync("/Pets/Create");
+        var createToken3 = ExtractAntiforgeryToken(await createGet3.Content.ReadAsStringAsync());
+        var badPhotoPost = await client.PostAsync("/Pets/Create", new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["__RequestVerificationToken"] = createToken3,
+            ["Name"] = "ZararliTest",
+            ["Species"] = "Kedi",
+            ["Breed"] = "Tekir",
+            ["BirthDate"] = "2024-03-10",
+            ["WeightKg"] = "3,2",
+            ["PhotoUrl"] = "javascript:alert(1)"
+        }));
+        Assert.Equal(HttpStatusCode.OK, badPhotoPost.StatusCode);
+
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var duman = await db.Pets.SingleAsync(p => p.Name == "Duman");
+        var boncuk = await db.Pets.SingleAsync(p => p.Name == "Boncuk");
+        Assert.Equal(3.5m, duman.WeightKg);
+        Assert.Equal(4.25m, boncuk.WeightKg);
+        Assert.False(await db.Pets.AnyAsync(p => p.Name == "ZararliTest"));
+    }
+
+    [Fact]
+    public async Task ParallelApiBookings_SerializeCleanlyIntoOneCreatedAndOneConflict()
+    {
+        var targetDate = NextMonday(DateOnly.FromDateTime(DateTime.Now.AddDays(17)));
+        var payloadJson = JsonSerializer.Serialize(new
+        {
+            petId = _pamukPetId,
+            serviceItemId = _muayeneServiceId,
+            veterinarianId = _vetElifId,
+            startAt = $"{targetDate:yyyy-MM-dd}T11:00:00",
+            ownerNote = "Eşzamanlı yarış testi"
+        });
+
+        async Task<HttpStatusCode> SendBookingAsync()
+        {
+            using var client = _factory.CreateClient();
+            client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", _memberAhmetToken);
+            using var content = new StringContent(payloadJson, Encoding.UTF8, "application/json");
+            var resp = await client.PostAsync("/api/v1/appointments", content);
+            return resp.StatusCode;
+        }
+
+        var statuses = await Task.WhenAll(SendBookingAsync(), SendBookingAsync());
+        Assert.Contains(HttpStatusCode.Created, statuses);
+        Assert.Contains(HttpStatusCode.Conflict, statuses);
+    }
+
+    [Fact]
+    public async Task McpAsiTakvimi_DisambiguatesDuplicatePetNamesAndSecurityHeadersPresent()
+    {
+        int secondPamukId;
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var ahmet = await db.Users.SingleAsync(u => u.Email == "ahmet.demir@ornek.com");
+            var secondPamuk = new Pet
+            {
+                OwnerId = ahmet.Id,
+                Name = "Pamuk",
+                Species = "Tavşan",
+                Breed = "Hollanda Lop",
+                BirthDate = new DateOnly(2025, 1, 10),
+                WeightKg = 1.80m
+            };
+            db.Pets.Add(secondPamuk);
+            await db.SaveChangesAsync();
+            secondPamukId = secondPamuk.Id;
+        }
+
+        using var client = _factory.CreateClient();
+
+        // Security headers & custom 404 check
+        var homeResp = await client.GetAsync("/");
+        Assert.Equal(HttpStatusCode.OK, homeResp.StatusCode);
+        Assert.Equal("nosniff", homeResp.Headers.GetValues("X-Content-Type-Options").Single());
+        Assert.Equal("DENY", homeResp.Headers.GetValues("X-Frame-Options").Single());
+        var csp = homeResp.Headers.GetValues("Content-Security-Policy").Single();
+        Assert.Contains("script-src 'self'", csp);
+        Assert.DoesNotContain("script-src 'self' 'unsafe-inline'", csp);
+
+        var notFoundResp = await client.GetAsync("/bu-sayfa-yok-404-test");
+        Assert.Equal(HttpStatusCode.NotFound, notFoundResp.StatusCode);
+        var notFoundHtml = await notFoundResp.Content.ReadAsStringAsync();
+        Assert.Contains("bulunamad", notFoundHtml);
+
+        // MCP disambiguation check
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", _memberAhmetToken);
+        client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+        client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("text/event-stream"));
+
+        var ambiguousPayload = JsonSerializer.Serialize(new
+        {
+            jsonrpc = "2.0",
+            id = 20,
+            method = "tools/call",
+            @params = new { name = "asi_takvimi", arguments = new { hayvanAdi = "Pamuk" } }
+        });
+        using var ambContent = new StringContent(ambiguousPayload, Encoding.UTF8, "application/json");
+        var ambResp = await client.PostAsync("/mcp", ambContent);
+        var ambBody = await ambResp.Content.ReadAsStringAsync();
+        Assert.Contains("birden fazla", ambBody);
+        Assert.Contains($"id={secondPamukId}", ambBody);
+
+        var resolvedPayload = JsonSerializer.Serialize(new
+        {
+            jsonrpc = "2.0",
+            id = 21,
+            method = "tools/call",
+            @params = new { name = "asi_takvimi", arguments = new { hayvanAdi = "Pamuk", hayvanId = secondPamukId } }
+        });
+        using var resContent = new StringContent(resolvedPayload, Encoding.UTF8, "application/json");
+        var resResp = await client.PostAsync("/mcp", resContent);
+        var resBody = await resResp.Content.ReadAsStringAsync();
+        Assert.Contains("Hollanda Lop", resBody);
+    }
+
+    private static string ExtractAntiforgeryToken(string html)
+    {
+        var match = Regex.Match(html, @"name=""__RequestVerificationToken""[^>]*value=""([^""]+)""");
+        Assert.True(match.Success, "Antiforgery token input not found in HTML response.");
+        return match.Groups[1].Value;
     }
 
     private static DateOnly NextMonday(DateOnly start)

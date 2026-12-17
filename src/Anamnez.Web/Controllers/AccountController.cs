@@ -6,6 +6,7 @@ using Anamnez.Web.ViewModels;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace Anamnez.Web.Controllers;
 
@@ -14,15 +15,18 @@ public sealed class AccountController : Controller
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly SignInManager<ApplicationUser> _signInManager;
     private readonly IMcpTokenService _mcpTokenService;
+    private readonly IDateTimeProvider _clock;
 
     public AccountController(
         UserManager<ApplicationUser> userManager,
         SignInManager<ApplicationUser> signInManager,
-        IMcpTokenService mcpTokenService)
+        IMcpTokenService mcpTokenService,
+        IDateTimeProvider clock)
     {
         _userManager = userManager;
         _signInManager = signInManager;
         _mcpTokenService = mcpTokenService;
+        _clock = clock;
     }
 
     [HttpGet]
@@ -40,6 +44,7 @@ public sealed class AccountController : Controller
     [HttpPost]
     [AllowAnonymous]
     [ValidateAntiForgeryToken]
+    [EnableRateLimiting("AuthStrict")]
     public async Task<IActionResult> Login(LoginViewModel model)
     {
         if (!ModelState.IsValid)
@@ -58,7 +63,13 @@ public sealed class AccountController : Controller
             user,
             model.Password,
             model.RememberMe,
-            lockoutOnFailure: false);
+            lockoutOnFailure: true);
+
+        if (result.IsLockedOut)
+        {
+            ModelState.AddModelError(string.Empty, "Çok fazla hatalı giriş denemesi yapıldı. Hesabınız geçici olarak 5 dakika kilitlendi.");
+            return View(model);
+        }
 
         if (!result.Succeeded)
         {
@@ -95,6 +106,7 @@ public sealed class AccountController : Controller
     [HttpPost]
     [AllowAnonymous]
     [ValidateAntiForgeryToken]
+    [EnableRateLimiting("AuthStrict")]
     public async Task<IActionResult> Register(RegisterViewModel model)
     {
         if (!ModelState.IsValid)
@@ -157,7 +169,9 @@ public sealed class AccountController : Controller
             Email = user.Email ?? string.Empty,
             Roles = roles.ToList(),
             McpTokenHint = user.McpTokenHint,
-            McpTokenCreatedAtUtc = user.McpTokenCreatedAtUtc,
+            McpTokenCreatedAtUtc = user.McpTokenCreatedAtUtc.HasValue
+                ? _clock.ToTurkeyLocal(DateTime.SpecifyKind(user.McpTokenCreatedAtUtc.Value, DateTimeKind.Utc))
+                : null,
             NewlyGeneratedToken = TempData["NewMcpToken"] as string,
             McpEndpointUrl = $"{baseUrl}/mcp"
         });
@@ -178,6 +192,22 @@ public sealed class AccountController : Controller
         TempData["NewMcpToken"] = rawToken;
         TempData["SuccessMessage"] = "Yeni kişisel MCP erişim anahtarınız üretildi. Lütfen güvenli bir yere kopyalayın.";
 
+        return RedirectToAction(nameof(Profile));
+    }
+
+    [HttpPost]
+    [Authorize]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> RevokeMcpToken()
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrEmpty(userId))
+        {
+            return Challenge();
+        }
+
+        await _mcpTokenService.RevokeTokenAsync(userId, HttpContext.RequestAborted);
+        TempData["SuccessMessage"] = "Kişisel MCP erişim anahtarınız iptal edildi.";
         return RedirectToAction(nameof(Profile));
     }
 

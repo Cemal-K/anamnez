@@ -8,8 +8,19 @@ public sealed class SystemDateTimeProvider : IDateTimeProvider
 
     public DateTime UtcNow => DateTime.UtcNow;
 
-    public DateOnly TodayLocal =>
-        DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, TurkeyTimeZone));
+    public DateTime NowLocal => TimeZoneInfo.ConvertTimeFromUtc(UtcNow, TurkeyTimeZone);
+
+    public DateOnly TodayLocal => DateOnly.FromDateTime(NowLocal);
+
+    public DateTime ToTurkeyLocal(DateTime value)
+    {
+        return value.Kind switch
+        {
+            DateTimeKind.Utc => TimeZoneInfo.ConvertTimeFromUtc(value, TurkeyTimeZone),
+            DateTimeKind.Local => TimeZoneInfo.ConvertTime(value, TurkeyTimeZone),
+            _ => value
+        };
+    }
 
     private static TimeZoneInfo ResolveTurkeyTimeZone()
     {

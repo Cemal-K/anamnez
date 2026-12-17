@@ -14,7 +14,6 @@ namespace Anamnez.Web.Mcp.Tools;
 [McpServerToolType]
 public sealed class VeterinaryMcpTools
 {
-    private static readonly CultureInfo TrCulture = new("tr-TR");
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
         WriteIndented = true,
@@ -47,7 +46,7 @@ public sealed class VeterinaryMcpTools
         var userId = user.FindFirstValue(ClaimTypes.NameIdentifier)!;
 
         var pets = await _petService.GetPetsForOwnerAsync(userId, cancellationToken);
-        var appointments = await _appointmentService.GetAppointmentsForMemberAsync(userId, cancellationToken);
+        var appointments = await _appointmentService.GetAppointmentsForMemberAsync(userId, take: 5, cancellationToken);
         var services = await _db.ServiceItems
             .AsNoTracking()
             .Where(s => s.IsActive && s.Clinic!.IsActive)
@@ -68,7 +67,7 @@ public sealed class VeterinaryMcpTools
         var payload = new
         {
             evcilHayvanlarim = pets,
-            sonRandevularim = appointments.Take(5),
+            sonRandevularim = appointments,
             aktifHizmetler = services,
             aktifVeterinerHekimler = vets
         };
@@ -108,16 +107,31 @@ public sealed class VeterinaryMcpTools
     [Description("Oturum sahibi üyenin belirtilen isimdeki evcil hayvanının (örn: Pamuk) geçmiş aşılarını ve yaklaşan aşı tarihlerini döndürür.")]
     public async Task<string> GetVaccinationScheduleAsync(
         [Description("Evcil hayvanın adı (örn: Pamuk).")] string hayvanAdi,
+        [Description("Aynı isimde birden fazla hayvanınız varsa sayısal hayvan kimliği (isteğe bağlı).")] int? hayvanId = null,
         CancellationToken cancellationToken = default)
     {
         var user = RequireAuthenticatedPrincipal();
         var userId = user.FindFirstValue(ClaimTypes.NameIdentifier)!;
 
-        var schedule = await _petService.GetVaccinationScheduleByNameForOwnerAsync(userId, hayvanAdi, cancellationToken);
-        if (schedule is null)
+        var (matched, ambiguous) = await _petService.ResolveOwnerPetAsync(userId, hayvanAdi, hayvanId, cancellationToken);
+        if (ambiguous.Count > 1)
+        {
+            var options = string.Join(", ", ambiguous.Select(p => $"id={p.Id} ({p.Name} - {p.Species}/{p.Breed})"));
+            return $"Hesabınızda '{hayvanAdi}' isimli birden fazla evcil hayvan kayıtlı: {options}. Lütfen 'hayvanId' parametresiyle hangisini sorgulamak istediğinizi belirtin.";
+        }
+
+        if (matched is null)
         {
             return $"Hesabınıza kayıtlı '{hayvanAdi}' isimli bir evcil hayvan bulunamadı. Lütfen 'hayvanlarim_ve_ozet' aracıyla kayıtlı hayvanlarınızı kontrol edin.";
         }
+
+        var (_, schedule) = await _petService.GetVaccinationScheduleByIdAsync(
+            matched.Id,
+            userId,
+            isAdmin: false,
+            isVeterinarian: false,
+            upcomingOnly: false,
+            cancellationToken);
 
         return JsonSerializer.Serialize(schedule, JsonOptions);
     }
@@ -130,25 +144,24 @@ public sealed class VeterinaryMcpTools
         [Description("Seçilen veteriner hekimin sayısal kimliği (veterinerId).")] int veterinerId,
         [Description("Randevu başlangıç tarih ve saati (YYYY-MM-DD HH:mm biçiminde, örn: 2026-12-15 11:00).")] string tarihSaat,
         [Description("İsteğe bağlı hasta sahibi şikayet veya bilgi notu.")] string? not = null,
+        [Description("Aynı isimde birden fazla hayvanınız varsa sayısal hayvan kimliği (isteğe bağlı).")] int? hayvanId = null,
         CancellationToken cancellationToken = default)
     {
         var user = RequireAuthenticatedPrincipal();
         var userId = user.FindFirstValue(ClaimTypes.NameIdentifier)!;
         var isAdmin = user.IsInRole(RoleNames.Admin);
 
-        if (string.IsNullOrWhiteSpace(hayvanAdi))
+        if (!hayvanId.HasValue && string.IsNullOrWhiteSpace(hayvanAdi))
         {
             return "Evcil hayvan adı boş bırakılamaz.";
         }
 
-        var normalizedName = hayvanAdi.Trim().ToLower(TrCulture);
-        var ownerPets = await _db.Pets
-            .AsNoTracking()
-            .Where(p => p.OwnerId == userId)
-            .ToListAsync(cancellationToken);
-
-        var pet = ownerPets.FirstOrDefault(p =>
-            string.Equals(p.Name.Trim().ToLower(TrCulture), normalizedName, StringComparison.Ordinal));
+        var (pet, ambiguous) = await _petService.ResolveOwnerPetAsync(userId, hayvanAdi, hayvanId, cancellationToken);
+        if (ambiguous.Count > 1)
+        {
+            var options = string.Join(", ", ambiguous.Select(p => $"id={p.Id} ({p.Name} - {p.Species}/{p.Breed})"));
+            return $"Hesabınızda '{hayvanAdi}' isimli birden fazla evcil hayvan kayıtlı: {options}. Lütfen 'hayvanId' parametresiyle hangisi için randevu alacağınızı belirtin.";
+        }
 
         if (pet is null)
         {

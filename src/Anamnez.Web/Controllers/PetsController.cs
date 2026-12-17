@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Anamnez.Web.Domain.Constants;
 using Anamnez.Web.Domain.Entities;
 using Anamnez.Web.DTOs;
+using Anamnez.Web.Services.Implementations;
 using Anamnez.Web.Services.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -21,6 +22,7 @@ public sealed class PetsController : Controller
     }
 
     [HttpGet]
+    [Authorize(Roles = $"{RoleNames.Member},{RoleNames.Admin}")]
     public async Task<IActionResult> Index(CancellationToken cancellationToken)
     {
         var userId = GetUserId();
@@ -68,6 +70,11 @@ public sealed class PetsController : Controller
             ModelState.AddModelError(nameof(Pet.BirthDate), "Doğum tarihi gelecekte bir tarih olamaz.");
         }
 
+        if (!PetService.IsSafePhotoUrlOrEmpty(model.PhotoUrl))
+        {
+            ModelState.AddModelError(nameof(Pet.PhotoUrl), "Fotoğraf bağlantısı geçerli bir http(s) veya yerel dosya adresi olmalıdır.");
+        }
+
         if (!ModelState.IsValid)
         {
             return View("Form", model);
@@ -110,6 +117,11 @@ public sealed class PetsController : Controller
         if (model.BirthDate > _clock.TodayLocal)
         {
             ModelState.AddModelError(nameof(Pet.BirthDate), "Doğum tarihi gelecekte bir tarih olamaz.");
+        }
+
+        if (!PetService.IsSafePhotoUrlOrEmpty(model.PhotoUrl))
+        {
+            ModelState.AddModelError(nameof(Pet.PhotoUrl), "Fotoğraf bağlantısı geçerli bir http(s) veya yerel dosya adresi olmalıdır.");
         }
 
         if (!ModelState.IsValid)

@@ -40,7 +40,7 @@
                     </div>
                     <div class="col-md-6">
                         <label asp-for="WeightKg" class="form-label fw-medium"></label>
-                        <input asp-for="WeightKg" type="number" step="0.05" min="0.05" max="250" class="form-control tabular-nums" />
+                        <input asp-for="WeightKg" type="text" inputmode="decimal" value="@Model.WeightKg.ToString("0.##")" class="form-control tabular-nums" placeholder="Örn: 4,30" />
                         <span asp-validation-for="WeightKg" class="text-danger small"></span>
                     </div>
                 </div>

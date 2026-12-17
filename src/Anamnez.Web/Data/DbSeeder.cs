@@ -1,6 +1,7 @@
 using Anamnez.Web.Domain.Constants;
 using Anamnez.Web.Domain.Entities;
 using Anamnez.Web.Domain.Enums;
+using Anamnez.Web.Services.Implementations;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
@@ -291,7 +292,7 @@ public static class DbSeeder
         db.Pets.AddRange(petPamuk, petCesur, petMavis);
         await db.SaveChangesAsync(cancellationToken);
 
-        var today = DateOnly.FromDateTime(DateTime.Now);
+        var today = new SystemDateTimeProvider().TodayLocal;
         db.VaccinationRecords.AddRange(
             new VaccinationRecord
             {

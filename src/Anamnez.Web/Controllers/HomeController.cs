@@ -37,4 +37,13 @@ public sealed class HomeController : Controller
             RequestId = Activity.Current?.Id ?? HttpContext?.TraceIdentifier
         });
     }
+
+    [HttpGet]
+    [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
+    public IActionResult HttpStatus(int code)
+    {
+        Response.StatusCode = code is >= 400 and <= 599 ? code : StatusCodes.Status404NotFound;
+        ViewBag.StatusCode = Response.StatusCode;
+        return View("StatusCode");
+    }
 }

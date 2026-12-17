@@ -17,10 +17,10 @@ Sakarya Üniversitesi Web Programlama dersi projesi olarak geliştirilen **Anamn
 
 - **Çatı ve Dil:** ASP.NET Core MVC (.NET 10 LTS), C#
 - **Veri Katmanı:** Entity Framework Core 10 (Code First, Migration), SQLite, LINQ
-- **Kimlik ve Yetkilendirme:** ASP.NET Core Identity (`Admin`, `Veteriner`, `Uye` rolleri) ve `SHA-256` özetli kişisel MCP `Bearer` anahtar doğrulaması
+- **Kimlik ve Yetkilendirme:** ASP.NET Core Identity (`Admin`, `Veteriner`, `Uye` rolleri, lockout koruması, kullanıcı/IP bazlı `RateLimiter`) ve `SHA-256` özetli kişisel MCP `Bearer` anahtar doğrulaması
 - **Yapay Zeka Protokolü:** `ModelContextProtocol.AspNetCore` (v2.4.1, Streamable HTTP)
-- **Ön Yüz:** HTML5, CSS3, Bootstrap 5.3, JavaScript, jQuery ve jQuery Unobtrusive Validation
-- **Test Altyapısı:** xUnit ve `WebApplicationFactory` HTTP entegrasyon testleri (`tests/Anamnez.Tests`)
+- **Ön Yüz:** HTML5, CSS3, Bootstrap 5.3 (site geneli Açık/Koyu tema), JavaScript, jQuery ve Türkçe ondalık destekli jQuery Unobtrusive Validation
+- **Güvenlik ve Test:** Strict CSP (`unsafe-inline`'sız `script-src`), xUnit ve `WebApplicationFactory` HTTP/MCP entegrasyon testleri (`tests/Anamnez.Tests`, 19 test)
 
 ---
 
@@ -232,9 +232,9 @@ Uygulama, resmî `ModelContextProtocol.AspNetCore` paketiyle `/mcp` adresinde ye
 3. **`asi_takvimi(hayvanAdi)`**: Yalnızca oturum sahibi üyeye ait olan hayvanın (örneğin `"Pamuk"`) geçmiş aşılarını ve kalan gün hesabıyla yaklaşan doz tarihlerini döner.
 4. **`randevu_olustur(hayvanAdi, hizmetId, veterinerId, tarihSaat, not)`** *(Veri Yazan Araç)*: `AppointmentService` üzerinden `"Bekliyor"` durumunda yeni randevu oluşturur; hekim mesaisi dışında veya mevcut bir randevu ile süre çakışması varsa açık Türkçe nedenini döner.
 
-### MCP Inspector ve Harici İstemci Bağlantısı
+### MCP Inspector, Claude Code ve VS Code Bağlantısı
 
-MCP Inspector ile test etmek için:
+**MCP Inspector** ile test etmek için:
 
 ```bash
 npx @modelcontextprotocol/inspector
@@ -243,6 +243,28 @@ npx @modelcontextprotocol/inspector
 - **Transport Type:** `Streamable HTTP`
 - **URL:** `http://localhost:5140/mcp`
 - **Custom Header:** `Authorization: Bearer anm_<profil_sayfasindan_uretilen_anahtar>`
+
+**Claude Code** üzerinden doğrudan bağlamak için:
+
+```bash
+claude mcp add --transport http anamnez http://localhost:5140/mcp --header "Authorization: Bearer anm_<profil_sayfasindan_uretilen_anahtar>"
+```
+
+**VS Code** (`.vscode/mcp.json`) üzerinden bağlamak için:
+
+```json
+{
+  "servers": {
+    "anamnez": {
+      "type": "http",
+      "url": "http://localhost:5140/mcp",
+      "headers": {
+        "Authorization": "Bearer anm_<profil_sayfasindan_uretilen_anahtar>"
+      }
+    }
+  }
+}
+```
 
 ### MCP İstemcisinden Canlı `asi_takvimi("Pamuk")` Çağrısı
 

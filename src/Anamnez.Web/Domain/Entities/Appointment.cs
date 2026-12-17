@@ -34,7 +34,7 @@ public class Appointment : BaseEntity
     [Display(Name = "Süre (Dakika)")]
     public int DurationMinutes { get; set; }
 
-    [Range(typeof(decimal), "0", "100000")]
+    [Range(0, 100000)]
     [Display(Name = "Ücret (TL)")]
     public decimal Price { get; set; }
 
