@@ -39,9 +39,9 @@ public sealed class PetService(ApplicationDbContext db, IDateTimeProvider clock)
         if (pet is null) return (ResourceAccessStatus.NotFound, null);
         if (isAdmin || pet.OwnerId == userId) return (ResourceAccessStatus.Ok, pet);
 
-        // İptal edilen veya reddedilen randevu hekime karne erişimi vermez.
+        // İptal edilen, reddedilen randevu veya pasif hekim karneye erişemez.
         var hasActiveAppointment = isVeterinarian && await db.Appointments.AnyAsync(a =>
-            a.PetId == id && a.Veterinarian!.UserId == userId
+            a.PetId == id && a.Veterinarian!.IsActive && a.Veterinarian.UserId == userId
             && a.Status != AppointmentStatus.Rejected && a.Status != AppointmentStatus.Cancelled, ct);
         return hasActiveAppointment ? (ResourceAccessStatus.Ok, pet) : (ResourceAccessStatus.Forbidden, null);
     }

@@ -3,10 +3,10 @@ namespace Anamnez.Web.Domain.Constants;
 // Formlarda geçersiz veya anlamsız metin girişini önlemek için sabit listeler.
 public static class PetCatalog
 {
-    public const string PhonePattern = @"^0[2-5]\d{2}[\s-]?\d{3}[\s-]?\d{2}[\s-]?\d{2}$";
-    public const string PersonNamePattern = @"^[a-zA-ZçğıöşüÇĞİÖŞÜ]{2,}(\s+[a-zA-ZçğıöşüÇĞİÖŞÜ]{2,})+$";
-    public const string PetNamePattern = @"^[a-zA-ZçğıöşüÇĞİÖŞÜ][a-zA-ZçğıöşüÇĞİÖŞÜ\s'-]*[a-zA-ZçğıöşüÇĞİÖŞÜ]$";
-    public const string SpecialtiesPattern = @"^(?=.*[a-zA-ZçğıöşüÇĞİÖŞÜ])[a-zA-ZçğıöşüÇĞİÖŞÜ,\s.-]{3,250}$";
+    public const string PhonePattern = @"^\s*0[2-5]\d{2}[\s-]?\d{3}[\s-]?\d{2}[\s-]?\d{2}\s*$";
+    public const string PersonNamePattern = @"^\s*[a-zA-ZçğıöşüÇĞİÖŞÜ]{2,}(\s+[a-zA-ZçğıöşüÇĞİÖŞÜ]{2,})+\s*$";
+    public const string PetNamePattern = @"^\s*[a-zA-ZçğıöşüÇĞİÖŞÜ][a-zA-ZçğıöşüÇĞİÖŞÜ\s'-]*[a-zA-ZçğıöşüÇĞİÖŞÜ]\s*$";
+    public const string SpecialtiesPattern = @"^\s*(?=.*[a-zA-ZçğıöşüÇĞİÖŞÜ])[a-zA-ZçğıöşüÇĞİÖŞÜ,\s.-]{3,250}\s*$";
 
     public static readonly IReadOnlyDictionary<string, string[]> BreedsBySpecies = new Dictionary<string, string[]>
     {

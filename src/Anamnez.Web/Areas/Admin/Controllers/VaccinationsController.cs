@@ -96,8 +96,7 @@ public sealed class VaccinationsController(ApplicationDbContext db, IDateTimePro
 
         if (model.AdministeredDate > clock.TodayLocal)
             ModelState.AddModelError(nameof(VaccinationRecord.AdministeredDate), "Uygulama tarihi bugünden sonra olamaz.");
-
-        if (model.NextDueDate is { } due)
+        else if (model.NextDueDate is { } due)
         {
             if (due < model.AdministeredDate)
                 ModelState.AddModelError(nameof(VaccinationRecord.NextDueDate), "Sonraki doz tarihi uygulamadan önce olamaz.");

@@ -170,7 +170,7 @@ public sealed class AppointmentService(ApplicationDbContext db, IDateTimeProvide
         if (item is null) return (ResourceAccessStatus.NotFound, null);
 
         var isOwner = item.Pet?.OwnerId == callerUserId;
-        var isAssignedVet = isVeterinarian && item.Veterinarian?.UserId == callerUserId &&
+        var isAssignedVet = isVeterinarian && item.Veterinarian is { IsActive: true } && item.Veterinarian.UserId == callerUserId &&
             item.Status is not (AppointmentStatus.Rejected or AppointmentStatus.Cancelled);
         return isAdmin || isOwner || isAssignedVet
             ? (ResourceAccessStatus.Ok, MapSummary(item))
@@ -193,7 +193,7 @@ public sealed class AppointmentService(ApplicationDbContext db, IDateTimeProvide
     public async Task<IReadOnlyList<AppointmentSummaryDto>> GetAppointmentsForVeterinarianUserAsync(
         string vetUserId, AppointmentStatus? statusFilter = null, CancellationToken ct = default)
     {
-        var q = WithDetails().Where(a => a.Veterinarian!.UserId == vetUserId && a.Status != AppointmentStatus.Cancelled && a.Status != AppointmentStatus.Rejected);
+        var q = WithDetails().Where(a => a.Veterinarian!.IsActive && a.Veterinarian.UserId == vetUserId && a.Status != AppointmentStatus.Cancelled && a.Status != AppointmentStatus.Rejected);
         if (statusFilter.HasValue) q = q.Where(a => a.Status == statusFilter.Value);
         return (await q.OrderByDescending(a => a.StartAt).ToListAsync(ct)).Select(MapSummary).ToList();
     }
@@ -203,7 +203,8 @@ public sealed class AppointmentService(ApplicationDbContext db, IDateTimeProvide
     {
         var item = await db.Appointments.Include(a => a.Veterinarian).FirstOrDefaultAsync(a => a.Id == appointmentId, ct);
         if (item is null) return Error("Randevu kaydı bulunamadı.", ResourceAccessStatus.NotFound);
-        if (!isAdmin && item.Veterinarian?.UserId != callerUserId) return Error("Yalnızca kendi randevularınızı onaylayabilir veya reddedebilirsiniz.", ResourceAccessStatus.Forbidden);
+        if (!isAdmin && (item.Veterinarian is not { IsActive: true } || item.Veterinarian.UserId != callerUserId))
+            return Error("Yalnızca aktif görevdeki kendi randevularınızı onaylayabilir veya reddedebilirsiniz.", ResourceAccessStatus.Forbidden);
         if (item.Status != AppointmentStatus.Pending) return Error("Yalnızca bekleyen randevular onaylanabilir veya reddedilebilir.");
         if (approve && item.StartAt <= clock.NowLocal) return Error("Başlangıç saati geçmiş bir randevu onaylanamaz.");
         if (decisionReason?.Length > 500) return Error("Açıklama 500 karakteri geçemez.");
@@ -224,7 +225,8 @@ public sealed class AppointmentService(ApplicationDbContext db, IDateTimeProvide
 
         var item = await db.Appointments.Include(a => a.Veterinarian).FirstOrDefaultAsync(a => a.Id == appointmentId, ct);
         if (item is null) return Error("Randevu kaydı bulunamadı.", ResourceAccessStatus.NotFound);
-        if (!isAdmin && item.Veterinarian?.UserId != callerUserId) return Error("Yalnızca kendi randevularınıza muayene notu girebilirsiniz.", ResourceAccessStatus.Forbidden);
+        if (!isAdmin && (item.Veterinarian is not { IsActive: true } || item.Veterinarian.UserId != callerUserId))
+            return Error("Yalnızca aktif görevdeki kendi randevularınıza muayene notu girebilirsiniz.", ResourceAccessStatus.Forbidden);
         if (item.Status != AppointmentStatus.Approved) return Error("Yalnızca onaylı randevular tamamlanabilir.");
 
         if (!string.IsNullOrWhiteSpace(vaccineName))

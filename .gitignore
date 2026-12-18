@@ -1,10 +1,10 @@
-# Build results
+# Derleme çıktıları
 [Bb]in/
 [Oo]bj/
 [Ll]og/
 [Ll]ogs/
 
-# Visual Studio / Rider / VS Code
+# Geliştirme ortamı dosyaları
 .vs/
 .idea/
 .vscode/*
@@ -17,7 +17,7 @@
 *.suo
 *.sln.docstates
 
-# Secrets & Environment (never commit passwords or API keys)
+# Gizli ayarlar ve ortam dosyaları
 .env
 .env.*
 !.env.example
@@ -25,7 +25,7 @@ appsettings.Development.json
 appsettings.*.Local.json
 secrets.json
 
-# Local SQLite database & temporary files
+# Yerel SQLite veritabanı ve geçici dosyalar
 *.db
 *.db-shm
 *.db-wal
@@ -33,6 +33,6 @@ secrets.json
 *.sqlite3
 graphify-out/
 
-# OS files
+# İşletim sistemi dosyaları
 .DS_Store
 Thumbs.db
