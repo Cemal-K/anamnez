@@ -1,3 +1,4 @@
+@inject Anamnez.Web.Services.Interfaces.IDateTimeProvider Clock
 @model IReadOnlyList<AppointmentSummaryDto>
 @{
     ViewData["Title"] = "Randevularım";
@@ -59,17 +60,19 @@ else
                                 <div class="text-secondary">@item.ClinicName</div>
                             </td>
                             <td class="small">@item.VeterinarianName</td>
-                            <td class="text-end tabular-nums small fw-medium">@item.Price.ToString("N2") TL</td>
+                            <td class="text-end tabular-nums small fw-medium text-nowrap">@item.Price.ToString("N2") TL</td>
                             <td><span class="badge @badge">@item.StatusLabel</span></td>
-                            <td class="text-end">
-                                <a asp-action="Details" asp-route-id="@item.Id" class="btn btn-outline-secondary btn-sm">Detay</a>
-                                @if (item.Status is AppointmentStatus.Pending or AppointmentStatus.Approved)
-                                {
-                                    <form asp-action="Cancel" asp-route-id="@item.Id" method="post" class="d-inline"
-                                          data-confirm="Bu randevuyu iptal etmek istediğinize emin misiniz?">
-                                        <button type="submit" class="btn btn-outline-danger btn-sm">İptal Et</button>
-                                    </form>
-                                }
+                            <td class="text-end text-nowrap">
+                                <div class="d-inline-flex gap-1">
+                                    <a asp-action="Details" asp-route-id="@item.Id" class="btn btn-outline-secondary btn-sm">Detay</a>
+                                    @if (item.Status is AppointmentStatus.Pending or AppointmentStatus.Approved && (User.IsInRole(RoleNames.Admin) || item.StartAt > Clock.NowLocal))
+                                    {
+                                        <form asp-action="Cancel" asp-route-id="@item.Id" method="post" class="d-inline"
+                                              data-confirm="Bu randevuyu iptal etmek istediğinize emin misiniz?">
+                                            <button type="submit" class="btn btn-outline-danger btn-sm">İptal Et</button>
+                                        </form>
+                                    }
+                                </div>
                             </td>
                         </tr>
                     }

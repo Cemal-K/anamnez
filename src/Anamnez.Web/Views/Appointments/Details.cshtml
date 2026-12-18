@@ -1,6 +1,21 @@
+@using System.Security.Claims
+@inject Anamnez.Web.Services.Interfaces.IDateTimeProvider Clock
 @model AppointmentSummaryDto
 @{
     ViewData["Title"] = $"Randevu #{Model.Id} Detayı";
+    var isAdmin = User.IsInRole(RoleNames.Admin);
+    var isOwner = User.FindFirstValue(ClaimTypes.NameIdentifier) == Model.OwnerId;
+    var canCancel = (isAdmin || isOwner)
+        && Model.Status is AppointmentStatus.Pending or AppointmentStatus.Approved
+        && (isAdmin || Model.StartAt > Clock.NowLocal);
+    var badge = Model.Status switch
+    {
+        AppointmentStatus.Pending => "text-bg-warning",
+        AppointmentStatus.Approved => "text-bg-primary",
+        AppointmentStatus.Completed => "text-bg-success",
+        AppointmentStatus.Rejected => "text-bg-danger",
+        _ => "text-bg-secondary"
+    };
 }
 
 <div class="row justify-content-center">
@@ -8,10 +23,21 @@
         <div class="surface-card p-4">
             <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
                 <div>
-                    <a asp-action="Index" class="small text-decoration-none text-secondary">Randevularıma Dön</a>
+                    @if (User.IsInRole(RoleNames.Veterinarian) && !isAdmin && !isOwner)
+                    {
+                        <a asp-controller="VetPanel" asp-action="Index" class="small text-decoration-none text-secondary">Hekim Paneline Dön</a>
+                    }
+                    else if (isAdmin)
+                    {
+                        <a asp-area="Admin" asp-controller="Appointments" asp-action="Index" class="small text-decoration-none text-secondary">Randevu Yönetimine Dön</a>
+                    }
+                    else
+                    {
+                        <a asp-action="Index" class="small text-decoration-none text-secondary">Randevularıma Dön</a>
+                    }
                     <h1 class="h4 fw-bold mb-0 mt-1">@Model.ServiceName · @Model.PetName</h1>
                 </div>
-                <span class="badge fs-6 text-bg-secondary">@Model.StatusLabel</span>
+                <span class="badge fs-6 @badge">@Model.StatusLabel</span>
             </div>
 
             <dl class="row small mb-0 tabular-nums">
@@ -47,6 +73,15 @@
                     </dd>
                 }
             </dl>
+
+            @if (canCancel)
+            {
+                <hr class="my-3" />
+                <form asp-action="Cancel" asp-route-id="@Model.Id" method="post" class="d-inline"
+                      data-confirm="Bu randevuyu iptal etmek istediğinize emin misiniz?">
+                    <button type="submit" class="btn btn-outline-danger btn-sm">Randevuyu İptal Et</button>
+                </form>
+            }
         </div>
     </div>
 </div>

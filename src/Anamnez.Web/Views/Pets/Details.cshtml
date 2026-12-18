@@ -1,14 +1,24 @@
+@using System.Security.Claims
 @model PetDetailDto
 @{
     ViewData["Title"] = $"{Model.Name} - Aşı ve Muayene Karnesi";
+    var isOwnerOrAdmin = User.IsInRole(RoleNames.Admin) || User.FindFirstValue(ClaimTypes.NameIdentifier) == Model.OwnerId;
+    var isVetOnly = User.IsInRole(RoleNames.Veterinarian) && !isOwnerOrAdmin;
 }
 
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
     <div>
-        <a asp-action="Index" class="small text-decoration-none text-secondary">Evcil Hayvanlarıma Dön</a>
+        @if (isVetOnly)
+        {
+            <a asp-controller="VetPanel" asp-action="Index" class="small text-decoration-none text-secondary">Hekim Paneline Dön</a>
+        }
+        else
+        {
+            <a asp-action="Index" class="small text-decoration-none text-secondary">@(User.IsInRole(RoleNames.Admin) ? "Evcil Hayvanlara Dön" : "Evcil Hayvanlarıma Dön")</a>
+        }
         <h1 class="h4 fw-bold mb-0 mt-1">@Model.Name <span class="fs-6 fw-normal text-secondary">(@Model.Species · @Model.Breed)</span></h1>
     </div>
-    @if (User.IsInRole(RoleNames.Admin) || User.IsInRole(RoleNames.Member))
+    @if (isOwnerOrAdmin)
     {
         <div class="d-flex gap-2">
             <a asp-action="Edit" asp-route-id="@Model.Id" class="btn btn-outline-secondary btn-sm">Bilgileri Düzenle</a>
@@ -24,6 +34,10 @@
     <div class="col-lg-4">
         <div class="surface-card p-4 h-100">
             <h2 class="h6 fw-bold mb-3">Kimlik Özeti</h2>
+            @if (!string.IsNullOrWhiteSpace(Model.PhotoUrl))
+            {
+                <img src="@Model.PhotoUrl" alt="@Model.Name" class="img-fluid rounded border mb-3" />
+            }
             <dl class="row small mb-0 tabular-nums">
                 <dt class="col-5 text-secondary">Hasta Sahibi</dt>
                 <dd class="col-7">@Model.OwnerFullName</dd>

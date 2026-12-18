@@ -66,18 +66,30 @@
                 </tr>
             </thead>
             <tbody>
+                @if (Model.RecentAppointments.Count == 0)
+                {
+                    <tr><td colspan="6" class="text-center text-secondary py-3 small">Henüz randevu kaydı bulunmuyor.</td></tr>
+                }
                 @foreach (var item in Model.RecentAppointments)
                 {
+                    var badge = item.Status switch
+                    {
+                        AppointmentStatus.Pending => "text-bg-warning",
+                        AppointmentStatus.Approved => "text-bg-primary",
+                        AppointmentStatus.Completed => "text-bg-success",
+                        AppointmentStatus.Rejected => "text-bg-danger",
+                        _ => "text-bg-secondary"
+                    };
                     <tr>
-                        <td class="tabular-nums small">@item.StartAt.ToString("dd.MM.yyyy HH:mm")</td>
+                        <td class="tabular-nums small text-nowrap">@item.StartAt.ToString("dd.MM.yyyy HH:mm")</td>
                         <td>
                             <span class="fw-medium">@item.Pet?.Name</span>
                             <span class="small text-secondary">(@item.Pet?.Owner?.FullName)</span>
                         </td>
                         <td class="small">@item.Clinic?.Name · @item.ServiceItem?.Name</td>
-                        <td class="small">@item.Veterinarian?.FullName</td>
-                        <td class="text-end tabular-nums small">@item.Price.ToString("N2") TL</td>
-                        <td><span class="badge text-bg-secondary">@Anamnez.Web.Services.Implementations.PetService.FormatAppointmentStatus(item.Status)</span></td>
+                        <td class="small text-nowrap">@item.Veterinarian?.FullName</td>
+                        <td class="text-end tabular-nums small text-nowrap">@item.Price.ToString("N2") TL</td>
+                        <td><span class="badge @badge">@Anamnez.Web.Services.Implementations.PetService.FormatAppointmentStatus(item.Status)</span></td>
                     </tr>
                 }
             </tbody>

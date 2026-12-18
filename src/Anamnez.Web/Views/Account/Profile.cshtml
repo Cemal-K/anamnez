@@ -83,8 +83,12 @@
 
 <div class="surface-card p-4 mt-4">
     <h2 class="h5 fw-bold mb-1">Canlı MCP İstemci Test Konsolu (JSON-RPC 2.0)</h2>
-    <p class="small text-secondary mb-3">
+    <p class="small text-secondary mb-2">
         Kişisel <code>Bearer</code> anahtarınızla doğrudan <code>/mcp</code> sunucusunu test edin (MCP Inspector ile birebir aynı Streamable HTTP protokolünü kullanır).
+    </p>
+    <p class="small text-secondary mb-3">
+        <strong>Sunulan 4 MCP Aracı:</strong>
+        <code>hayvanlarim_ve_ozet</code> · <code>uygun_saatler</code> · <code>asi_takvimi</code> · <code>randevu_olustur</code>
     </p>
     <div class="row g-2 align-items-end mb-3">
         <div class="col-lg-4">
@@ -92,14 +96,15 @@
             <input type="password" autocomplete="off" id="mcpTokenInput" class="form-control form-control-sm tabular-nums"
                    value="@(Model.NewlyGeneratedToken ?? "")" placeholder="anm_..." />
         </div>
-        <div class="col-lg-3">
+        <div class="col-lg-2">
             <label for="mcpPetNameInput" class="form-label small fw-medium mb-1">Hayvan Adı</label>
             <input type="text" id="mcpPetNameInput" class="form-control form-control-sm" value="Pamuk" />
         </div>
-        <div class="col-lg-5 d-flex flex-wrap gap-1">
+        <div class="col-lg-6 d-flex flex-wrap gap-1">
             <button type="button" class="btn btn-outline-secondary btn-sm text-nowrap" id="btnListTools">Araçları Listele</button>
+            <button type="button" class="btn btn-outline-secondary btn-sm text-nowrap" id="btnCallSummary">hayvanlarim_ve_ozet</button>
             <button type="button" class="btn btn-brand btn-sm fw-semibold text-nowrap" id="btnCallVox">asi_takvimi Çağır</button>
-            <button type="button" class="btn btn-outline-secondary btn-sm text-nowrap" id="btnCallSlots">uygun_saatler Çağır</button>
+            <button type="button" class="btn btn-outline-secondary btn-sm text-nowrap" id="btnCallSlots">uygun_saatler</button>
         </div>
     </div>
     <pre id="mcpResponseOutput" class="bg-light border rounded p-3 mb-0 small tabular-nums mcp-console-output">Bir araç butonuna tıkladığınızda /mcp JSON-RPC yanıtı burada görüntülenecektir.</pre>
@@ -130,6 +135,9 @@
             } catch { output.textContent = 'MCP sunucusuna bağlanılamadı.'; }
         }
         document.getElementById('btnListTools').onclick = () => sendMcp('tools/list', {});
+        document.getElementById('btnCallSummary').onclick = () => sendMcp('tools/call', {
+            name: 'hayvanlarim_ve_ozet', arguments: {}
+        });
         document.getElementById('btnCallVox').onclick = () => sendMcp('tools/call', {
             name: 'asi_takvimi', arguments: { hayvanAdi: document.getElementById('mcpPetNameInput').value.trim() }
         });

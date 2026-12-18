@@ -16,6 +16,9 @@ public sealed class ReportsController(IAppointmentService appointmentService, Ap
     public async Task<IActionResult> Index(int? clinicId, DateOnly? fromDate, DateOnly? toDate,
         CancellationToken cancellationToken)
     {
+        if (fromDate.HasValue && toDate.HasValue && fromDate > toDate)
+            (fromDate, toDate) = (toDate, fromDate);
+
         var clinics = await db.Clinics.AsNoTracking().OrderBy(c => c.Name).ToListAsync(cancellationToken);
         ViewBag.Clinics = new SelectList(clinics, "Id", "Name", clinicId);
         ViewBag.FromDate = fromDate?.ToString("yyyy-MM-dd");
