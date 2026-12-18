@@ -114,9 +114,9 @@ public sealed class AppointmentService(ApplicationDbContext db, IDateTimeProvide
         var local = clock.ToTurkeyLocal(startAt);
         var start = local.Date.AddHours(local.Hour).AddMinutes(local.Minute);
         if (start <= clock.NowLocal) return Error("Geçmiş bir tarih veya saat için randevu alınamaz.");
-        if (start > clock.NowLocal.AddMonths(6)) return Error("En fazla 6 ay sonrasına kadar randevu alınabilir.");
 
         var date = DateOnly.FromDateTime(start);
+        if (date > clock.TodayLocal.AddMonths(6)) return Error("En fazla 6 ay sonrasına kadar randevu alınabilir.");
         var end = start.AddMinutes(service.DurationMinutes);
         if (start < date.ToDateTime(clinic.OpeningTime) || end > date.ToDateTime(clinic.ClosingTime))
             return Error($"Randevu kliniğin çalışma saatleri ({clinic.OpeningTime:HH:mm} - {clinic.ClosingTime:HH:mm}) içinde olmalıdır.");
@@ -137,6 +137,7 @@ public sealed class AppointmentService(ApplicationDbContext db, IDateTimeProvide
             return Error($"Çakışma: {who} için {overlap.StartAt:HH:mm} - {overlap.EndAt:HH:mm} arasında randevu var.", conflict: true);
         }
 
+        var vetChanged = appointmentId is not null && item.VeterinarianId != vet.Id;
         item.Pet = pet;
         item.Clinic = clinic;
         item.ServiceItem = service;
@@ -146,7 +147,7 @@ public sealed class AppointmentService(ApplicationDbContext db, IDateTimeProvide
         item.DurationMinutes = service.DurationMinutes;
         item.Price = service.Price;
         item.OwnerNote = string.IsNullOrWhiteSpace(note) ? null : note.Trim();
-        if (!isAdmin) item.Status = AppointmentStatus.Pending;
+        if (!isAdmin || vetChanged) item.Status = AppointmentStatus.Pending;
         if (appointmentId is null) db.Appointments.Add(item);
 
         await db.SaveChangesAsync(ct);
@@ -204,6 +205,7 @@ public sealed class AppointmentService(ApplicationDbContext db, IDateTimeProvide
         if (item is null) return Error("Randevu kaydı bulunamadı.", ResourceAccessStatus.NotFound);
         if (!isAdmin && item.Veterinarian?.UserId != callerUserId) return Error("Yalnızca kendi randevularınızı onaylayabilir veya reddedebilirsiniz.", ResourceAccessStatus.Forbidden);
         if (item.Status != AppointmentStatus.Pending) return Error("Yalnızca bekleyen randevular onaylanabilir veya reddedilebilir.");
+        if (approve && item.StartAt <= clock.NowLocal) return Error("Başlangıç saati geçmiş bir randevu onaylanamaz.");
         if (decisionReason?.Length > 500) return Error("Açıklama 500 karakteri geçemez.");
 
         item.Status = approve ? AppointmentStatus.Approved : AppointmentStatus.Rejected;
@@ -229,9 +231,10 @@ public sealed class AppointmentService(ApplicationDbContext db, IDateTimeProvide
         {
             if (!PetCatalog.CommonVaccines.Contains(vaccineName.Trim()))
                 return Error("Listeden geçerli bir aşı seçin.");
-            var applied = DateOnly.FromDateTime(item.StartAt);
+            var apptDate = DateOnly.FromDateTime(item.StartAt);
+            var applied = apptDate > clock.TodayLocal ? clock.TodayLocal : apptDate;
             if (nextVaccineDueDate.HasValue && (nextVaccineDueDate.Value < applied || nextVaccineDueDate.Value > applied.AddYears(5)))
-                return Error("Sonraki aşı doz tarihi muayene tarihi ile 5 yıl sonrası arasında olmalıdır.");
+                return Error("Sonraki aşı doz tarihi uygulama tarihi ile 5 yıl sonrası arasında olmalıdır.");
 
             db.VaccinationRecords.Add(new VaccinationRecord
             {

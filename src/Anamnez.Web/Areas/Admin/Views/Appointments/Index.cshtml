@@ -79,10 +79,13 @@
                                 {
                                     <a asp-action="Edit" asp-route-id="@a.Id" class="btn btn-outline-secondary btn-sm">Düzenle</a>
                                 }
-                                <form asp-action="Delete" asp-route-id="@a.Id" method="post" class="d-inline"
-                                      data-confirm="Randevu kaydını silmek istediğinize emin misiniz?">
-                                    <button type="submit" class="btn btn-outline-danger btn-sm">Sil</button>
-                                </form>
+                                @if (a.Status != AppointmentStatus.Completed)
+                                {
+                                    <form asp-action="Delete" asp-route-id="@a.Id" method="post" class="d-inline"
+                                          data-confirm="Randevu kaydını silmek istediğinize emin misiniz?">
+                                        <button type="submit" class="btn btn-outline-danger btn-sm">Sil</button>
+                                    </form>
+                                }
                             </div>
                         </td>
                     </tr>

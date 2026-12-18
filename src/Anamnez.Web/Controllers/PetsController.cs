@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using Anamnez.Web.Data;
 using Anamnez.Web.Domain.Constants;
 using Anamnez.Web.Domain.Entities;
 using Anamnez.Web.DTOs;
@@ -6,11 +7,12 @@ using Anamnez.Web.Services.Implementations;
 using Anamnez.Web.Services.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 
 namespace Anamnez.Web.Controllers;
 
 [Authorize(Roles = $"{RoleNames.Member},{RoleNames.Admin},{RoleNames.Veterinarian}")]
-public sealed class PetsController(IPetService petService, IDateTimeProvider clock) : Controller
+public sealed class PetsController(IPetService petService, IDateTimeProvider clock, ApplicationDbContext db) : Controller
 {
     private string UserId => User.FindFirstValue(ClaimTypes.NameIdentifier)!;
     private bool IsAdmin => User.IsInRole(RoleNames.Admin);
@@ -33,7 +35,7 @@ public sealed class PetsController(IPetService petService, IDateTimeProvider clo
     [HttpPost, Authorize(Roles = $"{RoleNames.Member},{RoleNames.Admin}"), ValidateAntiForgeryToken]
     public async Task<IActionResult> Create(Pet model, CancellationToken ct)
     {
-        ValidatePet(model);
+        await ValidatePetAsync(model, null, ct);
         if (!ModelState.IsValid) return View("Form", model);
 
         var created = await petService.CreatePetAsync(model, UserId, ct);
@@ -52,7 +54,7 @@ public sealed class PetsController(IPetService petService, IDateTimeProvider clo
     public async Task<IActionResult> Edit(int id, Pet model, CancellationToken ct)
     {
         if (id != model.Id) return BadRequest();
-        ValidatePet(model);
+        await ValidatePetAsync(model, id, ct);
         if (!ModelState.IsValid) return View("Form", model);
 
         var status = await petService.UpdatePetAsync(id, model, UserId, IsAdmin, ct);
@@ -78,9 +80,11 @@ public sealed class PetsController(IPetService petService, IDateTimeProvider clo
         return RedirectToAction(nameof(Index));
     }
 
-    private void ValidatePet(Pet model)
+    private async Task ValidatePetAsync(Pet model, int? existingPetId, CancellationToken ct)
     {
         ModelState.Remove(nameof(Pet.OwnerId));
+        if (string.IsNullOrWhiteSpace(model.Name) || model.Name.Trim().Length < 2)
+            ModelState.AddModelError(nameof(Pet.Name), "Hayvan adı en az 2 harf olmalıdır.");
         if (!PetCatalog.BreedsBySpecies.ContainsKey(model.Species?.Trim() ?? ""))
             ModelState.AddModelError(nameof(Pet.Species), "Listeden geçerli bir tür seçin.");
         else if (!PetCatalog.IsValidBreed(model.Species, model.Breed))
@@ -91,6 +95,14 @@ public sealed class PetsController(IPetService petService, IDateTimeProvider clo
             ModelState.AddModelError(nameof(Pet.BirthDate), "Doğum tarihi bugünden sonra olamaz.");
         else if (model.BirthDate < today.AddYears(-30))
             ModelState.AddModelError(nameof(Pet.BirthDate), "Doğum tarihi son 30 yıl içinde olmalıdır.");
+        else if (existingPetId.HasValue)
+        {
+            var hasEarlierVaccine = await db.VaccinationRecords.AnyAsync(v => v.PetId == existingPetId && v.AdministeredDate < model.BirthDate, ct);
+            var birthStart = model.BirthDate.ToDateTime(TimeOnly.MinValue);
+            var hasEarlierAppt = await db.Appointments.AnyAsync(a => a.PetId == existingPetId && a.StartAt < birthStart, ct);
+            if (hasEarlierVaccine || hasEarlierAppt)
+                ModelState.AddModelError(nameof(Pet.BirthDate), "Doğum tarihi hayvanın kayıtlı aşı veya randevu tarihinden sonra olamaz.");
+        }
 
         if (!PetService.IsSafePhotoUrlOrEmpty(model.PhotoUrl))
             ModelState.AddModelError(nameof(Pet.PhotoUrl), "Fotoğraf adresi geçerli bir http(s) veya yerel bağlantı olmalıdır.");

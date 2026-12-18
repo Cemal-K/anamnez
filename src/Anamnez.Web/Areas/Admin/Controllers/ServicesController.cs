@@ -42,6 +42,8 @@ public sealed class ServicesController(ApplicationDbContext db) : Controller
     private async Task<IActionResult> SaveAsync(int? id, ServiceItem model, CancellationToken ct)
     {
         if (id.HasValue && id != model.Id) return BadRequest();
+        if (string.IsNullOrWhiteSpace(model.Name) || model.Name.Trim().Length < 3)
+            ModelState.AddModelError(nameof(ServiceItem.Name), "Hizmet adı en az 3 karakter olmalıdır.");
         if (!await db.Clinics.AnyAsync(c => c.Id == model.ClinicId, ct))
             ModelState.AddModelError(nameof(ServiceItem.ClinicId), "Geçerli bir klinik seçin.");
         if (!PetCatalog.ServiceCategories.Contains(model.Category?.Trim()))

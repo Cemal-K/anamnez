@@ -12,7 +12,7 @@
     }
     $.validator.methods.number = function (value, input) {
         const clean = String(value).trim().replaceAll(' ', '');
-        if (/^[+-]?\d{1,3}(\.\d{3})+$/.test(clean)) return false;
+        if (/^[+-]?[1-9]\d{0,2}(\.\d{3})+$/.test(clean)) return false;
         return this.optional(input) || /^[+-]?(\d+\.?\d*|\.\d+)$/.test(decimal(value));
     };
     $.validator.methods.range = function (value, input, limits) {

@@ -50,6 +50,10 @@ public sealed class ClinicsController(ApplicationDbContext db) : Controller
     private async Task<IActionResult> SaveAsync(int? id, Clinic model, CancellationToken cancellationToken)
     {
         if (id.HasValue && id != model.Id) return BadRequest();
+        if (string.IsNullOrWhiteSpace(model.Name) || model.Name.Trim().Length < 3)
+            ModelState.AddModelError(nameof(Clinic.Name), "Klinik adı en az 3 karakter olmalıdır.");
+        if (string.IsNullOrWhiteSpace(model.Address) || model.Address.Trim().Length < 10)
+            ModelState.AddModelError(nameof(Clinic.Address), "Adres en az 10 karakter olmalıdır.");
         if (model.ClosingTime <= model.OpeningTime)
             ModelState.AddModelError(nameof(Clinic.ClosingTime), "Kapanış saati açılış saatinden sonra olmalıdır.");
         if (!ModelState.IsValid) return View("Form", model);

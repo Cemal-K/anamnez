@@ -17,7 +17,7 @@ public sealed class FlexibleDecimalModelBinder : IModelBinderProvider, IModelBin
         context.ModelState.SetModelValue(key, value);
         // Tek nokta da virgül de ondalık ayırıcıdır; binlik nokta (1.250) yanlış okunmasın diye reddedilir.
         var text = value.FirstValue?.Trim().Replace(" ", "") ?? "";
-        if (Regex.IsMatch(text, @"^[+-]?\d{1,3}(\.\d{3})+$"))
+        if (Regex.IsMatch(text, @"^[+-]?[1-9]\d{0,2}(\.\d{3})+$"))
         {
             context.ModelState.AddModelError(key, "Binlik ayırıcı kullanmayın (örnek: 1250 veya 1250,50).");
             return Task.CompletedTask;

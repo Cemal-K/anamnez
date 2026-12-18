@@ -115,6 +115,11 @@ public sealed class AppointmentsController(ApplicationDbContext db, IAppointment
     {
         var appointment = await db.Appointments.FindAsync([id], cancellationToken);
         if (appointment is null) return NotFound();
+        if (appointment.Status == AppointmentStatus.Completed)
+        {
+            TempData["ErrorMessage"] = "Tamamlanan muayene ve ciro kaydı silinemez.";
+            return RedirectToAction(nameof(Index));
+        }
 
         db.Appointments.Remove(appointment);
         await db.SaveChangesAsync(cancellationToken);
