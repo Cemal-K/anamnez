@@ -10,30 +10,18 @@ namespace Anamnez.Web.Areas.Admin.Controllers;
 
 [Area("Admin")]
 [Authorize(Roles = RoleNames.Admin)]
-public sealed class ReportsController : Controller
+public sealed class ReportsController(IAppointmentService appointmentService, ApplicationDbContext db) : Controller
 {
-    private readonly IAppointmentService _appointmentService;
-    private readonly ApplicationDbContext _db;
-
-    public ReportsController(IAppointmentService appointmentService, ApplicationDbContext db)
-    {
-        _appointmentService = appointmentService;
-        _db = db;
-    }
-
     [HttpGet]
-    public async Task<IActionResult> Index(
-        int? clinicId,
-        DateOnly? fromDate,
-        DateOnly? toDate,
+    public async Task<IActionResult> Index(int? clinicId, DateOnly? fromDate, DateOnly? toDate,
         CancellationToken cancellationToken)
     {
-        var clinics = await _db.Clinics.AsNoTracking().OrderBy(c => c.Name).ToListAsync(cancellationToken);
+        var clinics = await db.Clinics.AsNoTracking().OrderBy(c => c.Name).ToListAsync(cancellationToken);
         ViewBag.Clinics = new SelectList(clinics, "Id", "Name", clinicId);
         ViewBag.FromDate = fromDate?.ToString("yyyy-MM-dd");
         ViewBag.ToDate = toDate?.ToString("yyyy-MM-dd");
 
-        var rows = await _appointmentService.GetServiceRevenueReportAsync(clinicId, fromDate, toDate, cancellationToken);
+        var rows = await appointmentService.GetServiceRevenueReportAsync(clinicId, fromDate, toDate, cancellationToken);
         return View(rows);
     }
 }

@@ -10,6 +10,7 @@ public static class McpServiceCollectionExtensions
 {
     public const string InspectorCorsPolicy = "McpInspectorCors";
 
+    // MCP kimlik doğrulaması, Inspector CORS izni ve Streamable HTTP sunucusunu ekler.
     public static IServiceCollection AddAnamnezMcpInfrastructure(this IServiceCollection services, IConfiguration configuration)
     {
         var allowedOrigins = configuration.GetSection("Mcp:AllowedOrigins").Get<string[]>()
@@ -17,37 +18,20 @@ public static class McpServiceCollectionExtensions
 
         services.AddAuthentication()
             .AddScheme<AuthenticationSchemeOptions, McpPersonalTokenAuthHandler>(
-                McpPersonalTokenDefaults.AuthenticationScheme,
-                _ => { });
+                McpPersonalTokenDefaults.AuthenticationScheme, _ => { });
 
         services.AddAuthorizationBuilder()
-            .AddPolicy(McpPersonalTokenDefaults.PolicyName, policy =>
-            {
-                policy.AddAuthenticationSchemes(McpPersonalTokenDefaults.AuthenticationScheme);
-                policy.RequireAuthenticatedUser();
-            });
+            .AddPolicy(McpPersonalTokenDefaults.PolicyName, p =>
+                p.AddAuthenticationSchemes(McpPersonalTokenDefaults.AuthenticationScheme).RequireAuthenticatedUser());
 
-        services.AddCors(options =>
-        {
-            options.AddPolicy(InspectorCorsPolicy, policy =>
-            {
-                policy.WithOrigins(allowedOrigins)
-                    .WithMethods("GET", "POST", "DELETE", "OPTIONS")
-                    .WithHeaders(
-                        HeaderNames.ContentType,
-                        HeaderNames.Authorization,
-                        HeaderNames.Accept,
-                        "MCP-Protocol-Version",
-                        "Mcp-Session-Id")
-                    .WithExposedHeaders("Mcp-Session-Id", HeaderNames.WWWAuthenticate);
-            });
-        });
+        services.AddCors(o => o.AddPolicy(InspectorCorsPolicy, p => p
+            .WithOrigins(allowedOrigins)
+            .WithMethods("GET", "POST", "DELETE", "OPTIONS")
+            .WithHeaders(HeaderNames.ContentType, HeaderNames.Authorization, HeaderNames.Accept, "MCP-Protocol-Version", "Mcp-Session-Id")
+            .WithExposedHeaders("Mcp-Session-Id", HeaderNames.WWWAuthenticate)));
 
         services.AddMcpServer()
-            .WithHttpTransport(options =>
-            {
-                options.SessionMode = HttpServerSessionMode.Stateless;
-            })
+            .WithHttpTransport(o => o.SessionMode = HttpServerSessionMode.Stateless)
             .WithTools<VeterinaryMcpTools>();
 
         return services;

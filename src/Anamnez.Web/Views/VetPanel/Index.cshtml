@@ -66,7 +66,7 @@ else
                         <form asp-action="Decide" method="post" class="d-inline-flex gap-1">
                             <input type="hidden" name="id" value="@item.Id" />
                             <input type="hidden" name="approve" value="false" />
-                            <input type="text" name="decisionReason" class="form-control form-control-sm" placeholder="Red nedeni (isteğe bağlı)" />
+                            <input type="text" name="decisionReason" maxlength="500" class="form-control form-control-sm vet-reason-input" placeholder="Ret nedeni (isteğe bağlı)" />
                             <button type="submit" class="btn btn-outline-danger btn-sm">Reddet</button>
                         </form>
                     }

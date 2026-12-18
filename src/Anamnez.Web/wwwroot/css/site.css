@@ -78,6 +78,18 @@ p {
 }
 
 .btn-brand {
+    --bs-btn-color: #ffffff;
+    --bs-btn-bg: var(--brand-primary);
+    --bs-btn-border-color: var(--brand-primary);
+    --bs-btn-hover-color: #ffffff;
+    --bs-btn-hover-bg: var(--brand-primary-hover);
+    --bs-btn-hover-border-color: var(--brand-primary-hover);
+    --bs-btn-active-color: #ffffff;
+    --bs-btn-active-bg: var(--brand-primary-hover);
+    --bs-btn-active-border-color: var(--brand-primary-hover);
+    --bs-btn-disabled-color: #ffffff;
+    --bs-btn-disabled-bg: var(--brand-primary);
+    --bs-btn-disabled-border-color: var(--brand-primary);
     background-color: var(--brand-primary);
     border-color: var(--brand-primary);
     color: #ffffff;
@@ -88,6 +100,10 @@ p {
     background-color: var(--brand-primary-hover);
     border-color: var(--brand-primary-hover);
     color: #ffffff;
+}
+
+.validation-summary-valid {
+    display: none;
 }
 
 [data-bs-theme="light"] .btn-outline-secondary {
@@ -111,7 +127,11 @@ p {
     overflow: auto;
 }
 
-/* Dark Mode Overrides for Bootstrap Utilities */
+.vet-reason-input {
+    min-width: 13.5rem;
+}
+
+/* Koyu temada yazı ve arka plan renkleri */
 [data-bs-theme="dark"] .bg-light,
 [data-bs-theme="dark"] .bg-white {
     background-color: var(--surface-subtle) !important;
@@ -166,6 +186,27 @@ p {
     background-color: var(--surface-hover);
     border-color: #607285;
     color: #ffffff;
+}
+
+[data-bs-theme="dark"] .btn-outline-danger {
+    color: #f88994;
+    border-color: #f06a78;
+}
+
+[data-bs-theme="dark"] .btn-outline-danger:hover {
+    background-color: #c83746;
+    border-color: #c83746;
+    color: #ffffff;
+}
+
+[data-bs-theme="dark"] .btn-outline-success {
+    color: #75d9a3;
+    border-color: #46b57c;
+}
+
+[data-bs-theme="dark"] .btn-outline-warning {
+    color: #ffd166;
+    border-color: #e0b040;
 }
 
 [data-bs-theme="dark"] .form-control,

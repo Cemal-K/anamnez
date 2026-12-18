@@ -30,11 +30,19 @@
                     <div class="row g-2">
                         <div class="col-md-7">
                             <label asp-for="VaccineName" class="form-label small"></label>
-                            <input asp-for="VaccineName" class="form-control form-control-sm" placeholder="Örn: Kuduz Aşısı" />
+                            <select asp-for="VaccineName" class="form-select form-select-sm">
+                                <option value="">Aşı uygulanmadı</option>
+                                @foreach (var vaccine in PetCatalog.CommonVaccines)
+                                {
+                                    <option value="@vaccine">@vaccine</option>
+                                }
+                            </select>
+                            <span asp-validation-for="VaccineName" class="text-danger small"></span>
                         </div>
                         <div class="col-md-5">
                             <label asp-for="NextVaccineDueDate" class="form-label small"></label>
-                            <input asp-for="NextVaccineDueDate" type="date" class="form-control form-control-sm tabular-nums" />
+                            <input asp-for="NextVaccineDueDate" type="date" min="@appt?.StartAt.ToString("yyyy-MM-dd")" data-msg-min="Sonraki doz muayeneden önce olamaz." class="form-control form-control-sm tabular-nums" />
+                            <span asp-validation-for="NextVaccineDueDate" class="text-danger small"></span>
                         </div>
                     </div>
                 </div>

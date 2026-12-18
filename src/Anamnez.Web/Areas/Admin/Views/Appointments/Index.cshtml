@@ -36,7 +36,7 @@
                 @foreach (var a in Model)
                 {
                     <tr>
-                        <td class="tabular-nums small">
+                        <td class="tabular-nums small text-nowrap">
                             <div>@a.StartAt.ToString("dd.MM.yyyy")</div>
                             <div class="text-secondary">@a.StartAt.ToString("HH:mm") - @a.EndAt.ToString("HH:mm") (@a.DurationMinutes dk)</div>
                         </td>
@@ -48,8 +48,8 @@
                             <div>@a.ServiceItem?.Name</div>
                             <div class="text-secondary">@a.Clinic?.Name</div>
                         </td>
-                        <td class="small">@a.Veterinarian?.FullName</td>
-                        <td class="text-end tabular-nums small fw-medium">@a.Price.ToString("N2") TL</td>
+                        <td class="small text-nowrap">@a.Veterinarian?.FullName</td>
+                        <td class="text-end tabular-nums small fw-medium text-nowrap">@a.Price.ToString("N2") TL</td>
                         <td>
                             <span class="badge @(a.Status == AppointmentStatus.Approved ? "text-bg-primary" : a.Status == AppointmentStatus.Completed ? "text-bg-success" : a.Status == AppointmentStatus.Pending ? "text-bg-warning" : "text-bg-secondary")">
                                 @Anamnez.Web.Services.Implementations.PetService.FormatAppointmentStatus(a.Status)
@@ -59,8 +59,8 @@
                                 <div class="small text-secondary mt-1">Muayene: @a.ExaminationNote</div>
                             }
                         </td>
-                        <td class="text-end">
-                            <div class="d-inline-flex gap-1 flex-wrap justify-content-end">
+                        <td class="text-end text-nowrap">
+                            <div class="d-inline-flex gap-1 justify-content-end">
                                 @if (a.Status == AppointmentStatus.Pending)
                                 {
                                     <form asp-action="UpdateStatus" method="post" class="d-inline">

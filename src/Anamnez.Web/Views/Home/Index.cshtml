@@ -88,7 +88,7 @@
                             @foreach (var svc in clinic.Services.OrderBy(s => s.Name))
                             {
                                 <span class="badge bg-body-tertiary text-dark border fw-normal tabular-nums">
-                                    @svc.Name (@svc.DurationMinutes dk · @svc.Price.ToString("N0") TL)
+                                    @svc.Name (@svc.DurationMinutes dk · @svc.Price.ToString("N2") TL)
                                 </span>
                             }
                         </div>

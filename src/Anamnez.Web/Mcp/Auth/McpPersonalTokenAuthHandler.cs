@@ -16,49 +16,24 @@ public static class McpPersonalTokenDefaults
     public const string CombinedApiSchemes = "Identity.Application,McpPersonalToken";
 }
 
-public sealed class McpPersonalTokenAuthHandler : AuthenticationHandler<AuthenticationSchemeOptions>
+// /mcp ve /api isteklerindeki Bearer anahtarını doğrular.
+public sealed class McpPersonalTokenAuthHandler(
+    IOptionsMonitor<AuthenticationSchemeOptions> options, ILoggerFactory logger, UrlEncoder encoder,
+    IMcpTokenService tokenService, UserManager<ApplicationUser> userManager)
+    : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
 {
-    private readonly IMcpTokenService _tokenService;
-    private readonly UserManager<ApplicationUser> _userManager;
-
-    public McpPersonalTokenAuthHandler(
-        IOptionsMonitor<AuthenticationSchemeOptions> options,
-        ILoggerFactory logger,
-        UrlEncoder encoder,
-        IMcpTokenService tokenService,
-        UserManager<ApplicationUser> userManager)
-        : base(options, logger, encoder)
-    {
-        _tokenService = tokenService;
-        _userManager = userManager;
-    }
-
     protected override async Task<AuthenticateResult> HandleAuthenticateAsync()
     {
-        if (!Request.Headers.TryGetValue(HeaderNames.Authorization, out var authHeaderValues))
-        {
-            return AuthenticateResult.NoResult();
-        }
-
-        var header = authHeaderValues.ToString();
+        var header = Request.Headers.Authorization.ToString();
         if (!header.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
-        {
             return AuthenticateResult.NoResult();
-        }
 
-        var rawToken = header["Bearer ".Length..].Trim();
-        if (string.IsNullOrEmpty(rawToken))
-        {
-            return AuthenticateResult.Fail("Bearer anahtarı boş olamaz.");
-        }
-
-        var user = await _tokenService.ValidateTokenAsync(rawToken, Context.RequestAborted);
+        var token = header["Bearer ".Length..].Trim();
+        var user = string.IsNullOrEmpty(token) ? null : await tokenService.ValidateTokenAsync(token, Context.RequestAborted);
         if (user is null)
-        {
             return AuthenticateResult.Fail("Geçersiz veya iptal edilmiş MCP erişim anahtarı.");
-        }
 
-        var roles = await _userManager.GetRolesAsync(user);
+        var roles = await userManager.GetRolesAsync(user);
         var claims = new List<Claim>
         {
             new(ClaimTypes.NameIdentifier, user.Id),
@@ -66,17 +41,10 @@ public sealed class McpPersonalTokenAuthHandler : AuthenticationHandler<Authenti
             new(ClaimTypes.Email, user.Email ?? string.Empty),
             new("FullName", user.FullName)
         };
+        claims.AddRange(roles.Select(role => new Claim(ClaimTypes.Role, role)));
 
-        foreach (var role in roles)
-        {
-            claims.Add(new Claim(ClaimTypes.Role, role));
-        }
-
-        var identity = new ClaimsIdentity(claims, Scheme.Name);
-        var principal = new ClaimsPrincipal(identity);
-        var ticket = new AuthenticationTicket(principal, Scheme.Name);
-
-        return AuthenticateResult.Success(ticket);
+        var principal = new ClaimsPrincipal(new ClaimsIdentity(claims, Scheme.Name));
+        return AuthenticateResult.Success(new AuthenticationTicket(principal, Scheme.Name));
     }
 
     protected override Task HandleChallengeAsync(AuthenticationProperties properties)

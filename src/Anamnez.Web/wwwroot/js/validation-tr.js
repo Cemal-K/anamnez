@@ -1,32 +1,22 @@
 (function ($) {
-    'use strict';
-    if (!$ || !$.validator) return;
-
-    function parseFlexibleNumber(value) {
-        var compact = String(value).trim().replace(/\s+/g, '');
-        var lastComma = compact.lastIndexOf(',');
-        var lastDot = compact.lastIndexOf('.');
-        if (lastComma >= 0 && lastDot >= 0) {
-            compact = lastComma > lastDot
-                ? compact.replace(/\./g, '').replace(',', '.')
-                : compact.replace(/,/g, '');
-        } else if (lastComma >= 0) {
-            compact = compact.replace(',', '.');
-        }
-        return Number(compact);
+    if (!$?.validator) return;
+    Object.assign($.validator.messages, {
+        required: 'Bu alanı doldurun.', date: 'Geçerli bir tarih girin.',
+        min: 'Girilen değer çok küçük.', max: 'Girilen değer çok büyük.', step: 'Geçerli bir değer girin.'
+    });
+    function decimal(value) {
+        let text = String(value).trim().replaceAll(' ', '');
+        if (text.includes(',') && text.includes('.'))
+            text = text.replaceAll(text.lastIndexOf(',') > text.lastIndexOf('.') ? '.' : ',', '');
+        return text.replace(',', '.');
     }
-
-    $.validator.methods.number = function (value, element) {
-        if (this.optional(element)) return true;
-        var parsed = parseFlexibleNumber(value);
-        return Number.isFinite(parsed);
+    $.validator.methods.number = function (value, input) {
+        const clean = String(value).trim().replaceAll(' ', '');
+        if (/^[+-]?\d{1,3}(\.\d{3})+$/.test(clean)) return false;
+        return this.optional(input) || /^[+-]?(\d+\.?\d*|\.\d+)$/.test(decimal(value));
     };
-
-    $.validator.methods.range = function (value, element, param) {
-        if (this.optional(element)) return true;
-        var parsed = parseFlexibleNumber(value);
-        var min = parseFlexibleNumber(param[0]);
-        var max = parseFlexibleNumber(param[1]);
-        return Number.isFinite(parsed) && parsed >= min && parsed <= max;
+    $.validator.methods.range = function (value, input, limits) {
+        const n = Number(decimal(value));
+        return this.optional(input) || (n >= Number(decimal(limits[0])) && n <= Number(decimal(limits[1])));
     };
 })(window.jQuery);

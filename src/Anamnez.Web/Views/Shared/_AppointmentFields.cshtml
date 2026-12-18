@@ -1,0 +1,37 @@
+@model AppointmentForm
+@inject Anamnez.Web.Services.Interfaces.IDateTimeProvider Clock
+<div class="mb-3">
+    <label asp-for="ServiceItemId" for="serviceSelect" class="form-label fw-medium"></label>
+    <select asp-for="ServiceItemId" asp-items="Model.Services" class="form-select" id="serviceSelect"><option value="">Hizmet seçin</option></select>
+    <span asp-validation-for="ServiceItemId" class="text-danger small"></span>
+</div>
+
+<div class="mb-3">
+    <label asp-for="VeterinarianId" for="vetSelect" class="form-label fw-medium"></label>
+    <select asp-for="VeterinarianId" asp-items="Model.Veterinarians" class="form-select" id="vetSelect"><option value="">Hekim seçin</option></select>
+    <span asp-validation-for="VeterinarianId" class="text-danger small"></span>
+</div>
+
+<div class="row g-3 mb-3">
+    <div class="col-md-6">
+        <label asp-for="Date" for="dateInput" class="form-label fw-medium"></label>
+        <input asp-for="Date" type="date"
+               min="@Clock.TodayLocal.ToString("yyyy-MM-dd")"
+               max="@Clock.TodayLocal.AddMonths(6).ToString("yyyy-MM-dd")"
+               data-msg-min="Geçmiş bir gün seçemezsiniz."
+               data-msg-max="En fazla 6 ay sonrasına randevu alabilirsiniz."
+               class="form-control tabular-nums" id="dateInput" />
+        <span asp-validation-for="Date" class="text-danger small"></span>
+    </div>
+    <div class="col-md-6">
+        <label asp-for="Time" for="timeInput" class="form-label fw-medium"></label>
+        <input asp-for="Time" type="time" class="form-control tabular-nums" id="timeInput" />
+        <span asp-validation-for="Time" class="text-danger small"></span>
+    </div>
+</div>
+
+<div class="mb-4">
+    <label asp-for="OwnerNote" class="form-label fw-medium"></label>
+    <textarea asp-for="OwnerNote" rows="2" class="form-control"></textarea>
+    <span asp-validation-for="OwnerNote" class="text-danger small"></span>
+</div>

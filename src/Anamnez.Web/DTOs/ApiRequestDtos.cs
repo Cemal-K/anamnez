@@ -16,6 +16,6 @@ public sealed class CreateAppointmentApiRequest
     [Required(ErrorMessage = "Randevu başlangıç zamanı zorunludur.")]
     public DateTime StartAt { get; set; }
 
-    [MaxLength(500)]
+    [MaxLength(500, ErrorMessage = "En fazla {1} karakter girebilirsiniz.")]
     public string? OwnerNote { get; set; }
 }

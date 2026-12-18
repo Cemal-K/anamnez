@@ -6,20 +6,12 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Anamnez.Web.Controllers;
 
-public sealed class HomeController : Controller
+public sealed class HomeController(ApplicationDbContext db) : Controller
 {
-    private readonly ApplicationDbContext _db;
-
-    public HomeController(ApplicationDbContext db)
-    {
-        _db = db;
-    }
-
     [HttpGet]
     public async Task<IActionResult> Index(CancellationToken cancellationToken)
     {
-        var clinics = await _db.Clinics
-            .AsNoTracking()
+        var clinics = await db.Clinics.AsNoTracking().AsSplitQuery()
             .Where(c => c.IsActive)
             .Include(c => c.Services.Where(s => s.IsActive))
             .Include(c => c.Veterinarians.Where(v => v.IsActive))

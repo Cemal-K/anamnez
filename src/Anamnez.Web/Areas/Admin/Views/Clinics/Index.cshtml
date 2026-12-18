@@ -29,19 +29,21 @@
                     <tr>
                         <td class="fw-semibold">@c.Name</td>
                         <td class="small">@c.Address<br /><span class="text-secondary tabular-nums">@c.Phone</span></td>
-                        <td class="tabular-nums small">@c.OpeningTime.ToString("HH:mm") - @c.ClosingTime.ToString("HH:mm")</td>
-                        <td class="small tabular-nums">@c.ServiceCount hizmet · @c.VeterinarianCount hekim</td>
+                        <td class="tabular-nums small text-nowrap">@c.OpeningTime.ToString("HH:mm") - @c.ClosingTime.ToString("HH:mm")</td>
+                        <td class="small tabular-nums text-nowrap">@c.ServiceCount hizmet · @c.VeterinarianCount hekim</td>
                         <td>
                             <span class="badge @(c.IsActive ? "text-bg-success" : "text-bg-secondary")">
                                 @(c.IsActive ? "Aktif" : "Pasif")
                             </span>
                         </td>
-                        <td class="text-end">
-                            <a asp-action="Edit" asp-route-id="@c.Id" class="btn btn-outline-secondary btn-sm">Düzenle</a>
-                            <form asp-action="Delete" asp-route-id="@c.Id" method="post" class="d-inline"
-                                  data-confirm="Bu kliniği silmek istediğinize emin misiniz?">
-                                <button type="submit" class="btn btn-outline-danger btn-sm">Sil</button>
-                            </form>
+                        <td class="text-end text-nowrap">
+                            <div class="d-inline-flex gap-1">
+                                <a asp-action="Edit" asp-route-id="@c.Id" class="btn btn-outline-secondary btn-sm">Düzenle</a>
+                                <form asp-action="Delete" asp-route-id="@c.Id" method="post" class="d-inline"
+                                      data-confirm="Bu kliniği silmek istediğinize emin misiniz?">
+                                    <button type="submit" class="btn btn-outline-danger btn-sm">Sil</button>
+                                </form>
+                            </div>
                         </td>
                     </tr>
                 }

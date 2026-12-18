@@ -11,173 +11,107 @@ namespace Anamnez.Web.Areas.Admin.Controllers;
 
 [Area("Admin")]
 [Authorize(Roles = RoleNames.Admin)]
-public sealed class VaccinationsController : Controller
+public sealed class VaccinationsController(ApplicationDbContext db, IDateTimeProvider clock) : Controller
 {
-    private readonly ApplicationDbContext _db;
-    private readonly IDateTimeProvider _clock;
-
-    public VaccinationsController(ApplicationDbContext db, IDateTimeProvider clock)
-    {
-        _db = db;
-        _clock = clock;
-    }
+    [HttpGet]
+    public async Task<IActionResult> Index(CancellationToken ct) =>
+        View(await db.VaccinationRecords.AsNoTracking()
+            .Include(v => v.Pet).ThenInclude(p => p!.Owner).Include(v => v.Veterinarian)
+            .OrderBy(v => v.NextDueDate == null).ThenBy(v => v.NextDueDate).ToListAsync(ct));
 
     [HttpGet]
-    public async Task<IActionResult> Index(CancellationToken cancellationToken)
+    public async Task<IActionResult> Create(CancellationToken ct)
     {
-        var records = await _db.VaccinationRecords
-            .AsNoTracking()
-            .Include(v => v.Pet)
-                .ThenInclude(p => p!.Owner)
-            .Include(v => v.Veterinarian)
-            .OrderBy(v => v.NextDueDate == null)
-            .ThenBy(v => v.NextDueDate)
-            .ToListAsync(cancellationToken);
-
-        return View(records);
+        await LoadLookupsAsync(null, null, ct);
+        return View("Form", new VaccinationRecord { AdministeredDate = clock.TodayLocal });
     }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public Task<IActionResult> Create(VaccinationRecord model, CancellationToken ct) => SaveAsync(null, model, ct);
 
     [HttpGet]
-    public async Task<IActionResult> Create(CancellationToken cancellationToken)
+    public async Task<IActionResult> Edit(int id, CancellationToken ct)
     {
-        await PopulateLookupsAsync(null, null, cancellationToken);
-        var today = _clock.TodayLocal;
-        return View("Form", new VaccinationRecord
-        {
-            AdministeredDate = today,
-            NextDueDate = today.AddYears(1)
-        });
-    }
-
-    [HttpPost]
-    [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Create(VaccinationRecord model, CancellationToken cancellationToken)
-    {
-        await ValidateForeignKeysAndDatesAsync(model, cancellationToken);
-
-        if (!ModelState.IsValid)
-        {
-            await PopulateLookupsAsync(model.PetId, model.VeterinarianId, cancellationToken);
-            return View("Form", model);
-        }
-
-        var entity = new VaccinationRecord
-        {
-            PetId = model.PetId,
-            VeterinarianId = model.VeterinarianId,
-            VaccineName = model.VaccineName.Trim(),
-            AdministeredDate = model.AdministeredDate,
-            NextDueDate = model.NextDueDate,
-            BatchNumber = model.BatchNumber?.Trim(),
-            Notes = model.Notes?.Trim()
-        };
-
-        _db.VaccinationRecords.Add(entity);
-        await _db.SaveChangesAsync(cancellationToken);
-        TempData["SuccessMessage"] = "Aşı kaydı eklendi.";
-        return RedirectToAction(nameof(Index));
-    }
-
-    [HttpGet]
-    public async Task<IActionResult> Edit(int id, CancellationToken cancellationToken)
-    {
-        var record = await _db.VaccinationRecords.FindAsync([id], cancellationToken);
-        if (record is null)
-        {
-            return NotFound();
-        }
-
-        await PopulateLookupsAsync(record.PetId, record.VeterinarianId, cancellationToken);
+        var record = await db.VaccinationRecords.FindAsync([id], ct);
+        if (record is null) return NotFound();
+        await LoadLookupsAsync(record.PetId, record.VeterinarianId, ct);
         return View("Form", record);
     }
 
-    [HttpPost]
-    [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Edit(int id, VaccinationRecord model, CancellationToken cancellationToken)
+    [HttpPost, ValidateAntiForgeryToken]
+    public Task<IActionResult> Edit(int id, VaccinationRecord model, CancellationToken ct) => SaveAsync(id, model, ct);
+
+    private async Task<IActionResult> SaveAsync(int? id, VaccinationRecord model, CancellationToken ct)
     {
-        if (id != model.Id)
-        {
-            return BadRequest();
-        }
-
-        await ValidateForeignKeysAndDatesAsync(model, cancellationToken);
-
+        if (id.HasValue && id != model.Id) return BadRequest();
+        await ValidateAsync(model, ct);
         if (!ModelState.IsValid)
         {
-            await PopulateLookupsAsync(model.PetId, model.VeterinarianId, cancellationToken);
+            await LoadLookupsAsync(model.PetId, model.VeterinarianId, ct);
             return View("Form", model);
         }
 
-        var existing = await _db.VaccinationRecords.FindAsync([id], cancellationToken);
-        if (existing is null)
-        {
-            return NotFound();
-        }
+        var item = id == null ? new VaccinationRecord() : await db.VaccinationRecords.FindAsync([id.Value], ct);
+        if (item is null) return NotFound();
 
-        existing.PetId = model.PetId;
-        existing.VeterinarianId = model.VeterinarianId;
-        existing.VaccineName = model.VaccineName.Trim();
-        existing.AdministeredDate = model.AdministeredDate;
-        existing.NextDueDate = model.NextDueDate;
-        existing.BatchNumber = model.BatchNumber?.Trim();
-        existing.Notes = model.Notes?.Trim();
+        item.PetId = model.PetId;
+        item.VeterinarianId = model.VeterinarianId;
+        item.VaccineName = model.VaccineName.Trim();
+        item.AdministeredDate = model.AdministeredDate;
+        item.NextDueDate = model.NextDueDate;
+        item.BatchNumber = model.BatchNumber?.Trim();
+        item.Notes = model.Notes?.Trim();
 
-        await _db.SaveChangesAsync(cancellationToken);
-        TempData["SuccessMessage"] = "Aşı kaydı güncellendi.";
+        if (id == null) db.VaccinationRecords.Add(item);
+        await db.SaveChangesAsync(ct);
+        TempData["SuccessMessage"] = "Aşı kaydı kaydedildi.";
         return RedirectToAction(nameof(Index));
     }
 
-    [HttpPost]
-    [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Delete(int id, CancellationToken cancellationToken)
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> Delete(int id, CancellationToken ct)
     {
-        var record = await _db.VaccinationRecords.FindAsync([id], cancellationToken);
-        if (record is null)
-        {
-            return NotFound();
-        }
-
-        _db.VaccinationRecords.Remove(record);
-        await _db.SaveChangesAsync(cancellationToken);
+        var item = await db.VaccinationRecords.FindAsync([id], ct);
+        if (item is null) return NotFound();
+        db.VaccinationRecords.Remove(item);
+        await db.SaveChangesAsync(ct);
         TempData["SuccessMessage"] = "Aşı kaydı silindi.";
         return RedirectToAction(nameof(Index));
     }
 
-    private async Task PopulateLookupsAsync(int? selectedPetId, int? selectedVetId, CancellationToken cancellationToken)
+    private async Task LoadLookupsAsync(int? petId, int? vetId, CancellationToken ct)
     {
-        var pets = await _db.Pets
-            .AsNoTracking()
-            .Include(p => p.Owner)
-            .OrderBy(p => p.Name)
-            .Select(p => new { p.Id, Label = $"{p.Name} ({p.Species} - {p.Owner!.FullName})" })
-            .ToListAsync(cancellationToken);
-
-        var vets = await _db.Veterinarians
-            .AsNoTracking()
-            .OrderBy(v => v.FullName)
-            .Select(v => new { v.Id, Label = $"{v.Title} {v.FullName}" })
-            .ToListAsync(cancellationToken);
-
-        ViewBag.Pets = new SelectList(pets, "Id", "Label", selectedPetId);
-        ViewBag.Veterinarians = new SelectList(vets, "Id", "Label", selectedVetId);
+        var pets = await db.Pets.AsNoTracking().Include(p => p.Owner).OrderBy(p => p.Name)
+            .Select(p => new { p.Id, Label = $"{p.Name} ({p.Species} - {p.Owner!.FullName})" }).ToListAsync(ct);
+        var vets = await db.Veterinarians.AsNoTracking().OrderBy(v => v.FullName)
+            .Select(v => new { v.Id, Label = $"{v.Title} {v.FullName}" }).ToListAsync(ct);
+        ViewBag.Pets = new SelectList(pets, "Id", "Label", petId);
+        ViewBag.Veterinarians = new SelectList(vets, "Id", "Label", vetId);
     }
 
-    private async Task ValidateForeignKeysAndDatesAsync(VaccinationRecord model, CancellationToken cancellationToken)
+    private async Task ValidateAsync(VaccinationRecord model, CancellationToken ct)
     {
-        if (model.NextDueDate.HasValue && model.NextDueDate.Value < model.AdministeredDate)
+        if (!PetCatalog.CommonVaccines.Contains(model.VaccineName?.Trim()))
+            ModelState.AddModelError(nameof(VaccinationRecord.VaccineName), "Listeden geçerli bir aşı seçin.");
+
+        if (model.AdministeredDate > clock.TodayLocal)
+            ModelState.AddModelError(nameof(VaccinationRecord.AdministeredDate), "Uygulama tarihi bugünden sonra olamaz.");
+
+        if (model.NextDueDate is { } due)
         {
-            ModelState.AddModelError(nameof(VaccinationRecord.NextDueDate), "Sonraki doz tarihi uygulama tarihinden önce olamaz.");
+            if (due < model.AdministeredDate)
+                ModelState.AddModelError(nameof(VaccinationRecord.NextDueDate), "Sonraki doz tarihi uygulamadan önce olamaz.");
+            else if (due > model.AdministeredDate.AddYears(5))
+                ModelState.AddModelError(nameof(VaccinationRecord.NextDueDate), "Sonraki doz tarihi en fazla 5 yıl sonrası olabilir.");
         }
 
-        if (!await _db.Pets.AnyAsync(p => p.Id == model.PetId, cancellationToken))
-        {
-            ModelState.AddModelError(nameof(VaccinationRecord.PetId), "Geçerli bir evcil hayvan seçiniz.");
-        }
+        var pet = await db.Pets.AsNoTracking().FirstOrDefaultAsync(p => p.Id == model.PetId, ct);
+        if (pet is null)
+            ModelState.AddModelError(nameof(VaccinationRecord.PetId), "Geçerli bir evcil hayvan seçin.");
+        else if (model.AdministeredDate < pet.BirthDate)
+            ModelState.AddModelError(nameof(VaccinationRecord.AdministeredDate), "Aşı tarihi hayvanın doğum tarihinden önce olamaz.");
 
-        if (model.VeterinarianId.HasValue &&
-            !await _db.Veterinarians.AnyAsync(v => v.Id == model.VeterinarianId.Value, cancellationToken))
-        {
-            ModelState.AddModelError(nameof(VaccinationRecord.VeterinarianId), "Geçerli bir veteriner hekim seçiniz.");
-        }
+        if (model.VeterinarianId.HasValue && !await db.Veterinarians.AnyAsync(v => v.Id == model.VeterinarianId.Value, ct))
+            ModelState.AddModelError(nameof(VaccinationRecord.VeterinarianId), "Geçerli bir veteriner hekim seçin.");
     }
 }

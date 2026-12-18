@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using Anamnez.Web.Domain.Constants;
 using Anamnez.Web.Domain.Entities;
 
 namespace Anamnez.Web.ViewModels;
@@ -25,43 +26,20 @@ public sealed record AdminClinicListItemViewModel(
     int ServiceCount,
     int VeterinarianCount);
 
-public sealed class AdminEditAppointmentViewModel
+public sealed class AdminEditAppointmentViewModel : AppointmentForm
 {
     public int Id { get; set; }
-
     public string PetDisplay { get; set; } = string.Empty;
 
     public string CurrentStatusLabel { get; set; } = string.Empty;
-
-    [Required(ErrorMessage = "Hizmet seçimi zorunludur.")]
-    [Display(Name = "Hizmet")]
-    public int ServiceItemId { get; set; }
-
-    [Required(ErrorMessage = "Veteriner hekim seçimi zorunludur.")]
-    [Display(Name = "Veteriner Hekim")]
-    public int VeterinarianId { get; set; }
-
-    [Required(ErrorMessage = "Randevu tarihi zorunludur.")]
-    [Display(Name = "Randevu Tarihi")]
-    public DateOnly Date { get; set; }
-
-    [Required(ErrorMessage = "Randevu saati zorunludur.")]
-    [Display(Name = "Randevu Saati")]
-    public TimeOnly Time { get; set; }
-
-    [MaxLength(500)]
-    [Display(Name = "Hasta Sahibi Notu")]
-    public string? OwnerNote { get; set; }
 }
 
 public sealed class AvailabilityDayInput
 {
     public DayOfWeek DayOfWeek { get; set; }
-
     public string DayLabel { get; set; } = string.Empty;
 
     public bool IsAvailable { get; set; } = true;
-
     public TimeOnly StartTime { get; set; } = new(9, 0);
 
     public TimeOnly EndTime { get; set; } = new(17, 0);
@@ -71,31 +49,29 @@ public sealed class VeterinarianFormViewModel
 {
     public int Id { get; set; }
 
-    [Required(ErrorMessage = "Klinik seçimi zorunludur.")]
-    [Display(Name = "Görevli Klinik")]
+    [Required(ErrorMessage = "Klinik seçimi zorunludur."), Display(Name = "Görevli Klinik")]
     public int ClinicId { get; set; }
 
     [Required(ErrorMessage = "Ad soyad zorunludur.")]
-    [MaxLength(120)]
-    [Display(Name = "Ad Soyad")]
+    [RegularExpression(PetCatalog.PersonNamePattern, ErrorMessage = "Ad soyad yalnızca harflerden oluşmalıdır.")]
+    [MaxLength(120, ErrorMessage = "En fazla {1} karakter girebilirsiniz."), Display(Name = "Ad Soyad")]
     public string FullName { get; set; } = string.Empty;
 
     [Required(ErrorMessage = "Ünvan zorunludur.")]
-    [MaxLength(80)]
-    [Display(Name = "Ünvan")]
+    [MaxLength(80, ErrorMessage = "En fazla {1} karakter girebilirsiniz."), Display(Name = "Ünvan")]
     public string Title { get; set; } = "Vet. Hekim";
 
     [Required(ErrorMessage = "Uzmanlık alanları zorunludur.")]
-    [MaxLength(250)]
+    [RegularExpression(PetCatalog.SpecialtiesPattern, ErrorMessage = "Uzmanlık alanlarını yalnızca harf ve virgülle girin.")]
+    [MaxLength(250, ErrorMessage = "En fazla {1} karakter girebilirsiniz.")]
     [Display(Name = "Uzmanlık Alanları (virgülle ayırın)")]
     public string Specialties { get; set; } = string.Empty;
 
-    [MaxLength(30)]
-    [Display(Name = "Telefon")]
+    [RegularExpression(PetCatalog.PhonePattern, ErrorMessage = "Geçerli bir telefon girin (örnek: 0532 410 11 22).")]
+    [MaxLength(30, ErrorMessage = "En fazla {1} karakter girebilirsiniz."), Display(Name = "Telefon")]
     public string? Phone { get; set; }
 
-    [MaxLength(600)]
-    [Display(Name = "Özgeçmiş / Not")]
+    [MaxLength(600, ErrorMessage = "En fazla {1} karakter girebilirsiniz."), Display(Name = "Özgeçmiş / Not")]
     public string? Biography { get; set; }
 
     [Display(Name = "Aktif Görevde")]
@@ -105,36 +81,22 @@ public sealed class VeterinarianFormViewModel
     [Display(Name = "Hekim Giriş E-postası (İsteğe Bağlı)")]
     public string? AccountEmail { get; set; }
 
-    [DataType(DataType.Password)]
-    [Display(Name = "Hekim Giriş Şifresi (Yeni hesap için)")]
+    [DataType(DataType.Password), Display(Name = "Hekim Giriş Şifresi (Yeni hesap için)")]
     public string? AccountPassword { get; set; }
-
     public List<int> SelectedServiceIds { get; set; } = new();
 
     public List<AvailabilityDayInput> AvailabilityDays { get; set; } = new();
 
     public static List<AvailabilityDayInput> CreateDefaultWeek()
     {
-        return new List<AvailabilityDayInput>
-        {
-            new() { DayOfWeek = DayOfWeek.Monday, DayLabel = "Pazartesi", IsAvailable = true, StartTime = new(9, 0), EndTime = new(17, 30) },
-            new() { DayOfWeek = DayOfWeek.Tuesday, DayLabel = "Salı", IsAvailable = true, StartTime = new(9, 0), EndTime = new(17, 30) },
-            new() { DayOfWeek = DayOfWeek.Wednesday, DayLabel = "Çarşamba", IsAvailable = true, StartTime = new(9, 0), EndTime = new(17, 30) },
-            new() { DayOfWeek = DayOfWeek.Thursday, DayLabel = "Perşembe", IsAvailable = true, StartTime = new(9, 0), EndTime = new(17, 30) },
-            new() { DayOfWeek = DayOfWeek.Friday, DayLabel = "Cuma", IsAvailable = true, StartTime = new(9, 0), EndTime = new(17, 30) },
-            new() { DayOfWeek = DayOfWeek.Saturday, DayLabel = "Cumartesi", IsAvailable = true, StartTime = new(9, 30), EndTime = new(15, 0) },
-            new() { DayOfWeek = DayOfWeek.Sunday, DayLabel = "Pazar", IsAvailable = false, StartTime = new(10, 0), EndTime = new(14, 0) }
-        };
+        var days = new List<AvailabilityDayInput>();
+        for (var day = DayOfWeek.Monday; day <= DayOfWeek.Friday; day++)
+            days.Add(new() { DayOfWeek = day, DayLabel = GetTurkishDayName(day), EndTime = new(17, 30) });
+        days.Add(new() { DayOfWeek = DayOfWeek.Saturday, DayLabel = "Cumartesi", StartTime = new(9, 30), EndTime = new(15, 0) });
+        days.Add(new() { DayOfWeek = DayOfWeek.Sunday, DayLabel = "Pazar", IsAvailable = false, StartTime = new(10, 0), EndTime = new(14, 0) });
+        return days;
     }
 
-    public static string GetTurkishDayName(DayOfWeek day) => day switch
-    {
-        DayOfWeek.Monday => "Pazartesi",
-        DayOfWeek.Tuesday => "Salı",
-        DayOfWeek.Wednesday => "Çarşamba",
-        DayOfWeek.Thursday => "Perşembe",
-        DayOfWeek.Friday => "Cuma",
-        DayOfWeek.Saturday => "Cumartesi",
-        _ => "Pazar"
-    };
+    public static string GetTurkishDayName(DayOfWeek day) =>
+        System.Globalization.CultureInfo.GetCultureInfo("tr-TR").DateTimeFormat.GetDayName(day);
 }

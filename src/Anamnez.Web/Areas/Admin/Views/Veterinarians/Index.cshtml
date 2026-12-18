@@ -38,18 +38,20 @@
                         <td class="small">
                             @string.Join(", ", v.VeterinarianServices.Select(vs => vs.ServiceItem?.Name))
                         </td>
-                        <td class="small tabular-nums">@activeDays gün / hafta</td>
+                        <td class="small tabular-nums text-nowrap">@activeDays gün / hafta</td>
                         <td>
                             <span class="badge @(v.IsActive ? "text-bg-success" : "text-bg-secondary")">
                                 @(v.IsActive ? "Aktif" : "Pasif")
                             </span>
                         </td>
-                        <td class="text-end">
-                            <a asp-action="Edit" asp-route-id="@v.Id" class="btn btn-outline-secondary btn-sm">Düzenle ve Saatler</a>
-                            <form asp-action="Delete" asp-route-id="@v.Id" method="post" class="d-inline"
-                                  data-confirm="Bu hekim kaydını silmek istediğinize emin misiniz?">
-                                <button type="submit" class="btn btn-outline-danger btn-sm">Sil</button>
-                            </form>
+                        <td class="text-end text-nowrap">
+                            <div class="d-inline-flex gap-1">
+                                <a asp-action="Edit" asp-route-id="@v.Id" class="btn btn-outline-secondary btn-sm">Düzenle ve Saatler</a>
+                                <form asp-action="Delete" asp-route-id="@v.Id" method="post" class="d-inline"
+                                      data-confirm="Bu hekim kaydını silmek istediğinize emin misiniz?">
+                                    <button type="submit" class="btn btn-outline-danger btn-sm">Sil</button>
+                                </form>
+                            </div>
                         </td>
                     </tr>
                 }

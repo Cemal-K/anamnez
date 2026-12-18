@@ -37,19 +37,21 @@
                         </td>
                         <td><span class="badge text-bg-light border">@s.Category</span></td>
                         <td class="small">@s.Clinic?.Name</td>
-                        <td class="text-end tabular-nums small">@s.DurationMinutes dk</td>
-                        <td class="text-end tabular-nums fw-medium">@s.Price.ToString("N2") TL</td>
+                        <td class="text-end tabular-nums small text-nowrap">@s.DurationMinutes dk</td>
+                        <td class="text-end tabular-nums fw-medium text-nowrap">@s.Price.ToString("N2") TL</td>
                         <td>
                             <span class="badge @(s.IsActive ? "text-bg-success" : "text-bg-secondary")">
                                 @(s.IsActive ? "Aktif" : "Pasif")
                             </span>
                         </td>
-                        <td class="text-end">
-                            <a asp-action="Edit" asp-route-id="@s.Id" class="btn btn-outline-secondary btn-sm">Düzenle</a>
-                            <form asp-action="Delete" asp-route-id="@s.Id" method="post" class="d-inline"
-                                  data-confirm="Bu hizmeti silmek istediğinize emin misiniz?">
-                                <button type="submit" class="btn btn-outline-danger btn-sm">Sil</button>
-                            </form>
+                        <td class="text-end text-nowrap">
+                            <div class="d-inline-flex gap-1">
+                                <a asp-action="Edit" asp-route-id="@s.Id" class="btn btn-outline-secondary btn-sm">Düzenle</a>
+                                <form asp-action="Delete" asp-route-id="@s.Id" method="post" class="d-inline"
+                                      data-confirm="Bu hizmeti silmek istediğinize emin misiniz?">
+                                    <button type="submit" class="btn btn-outline-danger btn-sm">Sil</button>
+                                </form>
+                            </div>
                         </td>
                     </tr>
                 }

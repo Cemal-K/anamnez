@@ -1,6 +1,9 @@
+@inject Anamnez.Web.Services.Interfaces.IDateTimeProvider Clock
 @model ProfileViewModel
 @{
     ViewData["Title"] = "Profil ve MCP Erişimi";
+    var ornekGun = Clock.TodayLocal.AddDays(2);
+    while (ornekGun.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday) ornekGun = ornekGun.AddDays(1);
 }
 
 <div class="row g-4 py-2">
@@ -18,7 +21,7 @@
                 <dd class="col-sm-8 mb-0">
                     @foreach (var role in Model.Roles)
                     {
-                        <span class="badge text-bg-secondary me-1">@role</span>
+                        <span class="badge text-bg-secondary me-1">@(role == RoleNames.Member ? "Üye" : role)</span>
                     }
                 </dd>
             </dl>
@@ -29,7 +32,7 @@
         <div class="surface-card p-4 h-100">
             <h2 class="h5 fw-bold mb-1">Yapay Zeka Asistanı (MCP) Erişim Anahtarı</h2>
             <p class="small text-secondary mb-0">
-                MCP Inspector, Claude Desktop veya VS Code üzerinden kendi evcil hayvanlarınızı sorgulamak ve randevu oluşturmak için kişisel anahtarınızı kullanın.
+                MCP Inspector, Claude Code veya VS Code üzerinden kendi evcil hayvanlarınızı sorgulamak ve randevu oluşturmak için kişisel anahtarınızı kullanın.
             </p>
 
             @if (!string.IsNullOrEmpty(Model.NewlyGeneratedToken))
@@ -72,7 +75,7 @@
             <div class="small">
                 <div class="fw-semibold mb-1">MCP Sunucu Bağlantı Bilgileri (Streamable HTTP):</div>
                 <pre class="bg-light border rounded p-2 mb-0 small tabular-nums"><code>URL: @Model.McpEndpointUrl
-Header: Authorization: Bearer @(Model.NewlyGeneratedToken ?? "<kisisel_mcp_anahtariniz>")</code></pre>
+İstek başlığı: Authorization: Bearer @(Model.NewlyGeneratedToken ?? "<kisisel_mcp_anahtariniz>")</code></pre>
             </div>
         </div>
     </div>
@@ -84,20 +87,54 @@ Header: Authorization: Bearer @(Model.NewlyGeneratedToken ?? "<kisisel_mcp_anaht
         Kişisel <code>Bearer</code> anahtarınızla doğrudan <code>/mcp</code> sunucusunu test edin (MCP Inspector ile birebir aynı Streamable HTTP protokolünü kullanır).
     </p>
     <div class="row g-2 align-items-end mb-3">
-        <div class="col-md-5">
+        <div class="col-lg-4">
             <label for="mcpTokenInput" class="form-label small fw-medium mb-1">Bearer Erişim Anahtarı</label>
-            <input type="text" id="mcpTokenInput" class="form-control form-control-sm tabular-nums"
+            <input type="password" autocomplete="off" id="mcpTokenInput" class="form-control form-control-sm tabular-nums"
                    value="@(Model.NewlyGeneratedToken ?? "")" placeholder="anm_..." />
         </div>
-        <div class="col-md-3">
+        <div class="col-lg-3">
             <label for="mcpPetNameInput" class="form-label small fw-medium mb-1">Hayvan Adı</label>
             <input type="text" id="mcpPetNameInput" class="form-control form-control-sm" value="Pamuk" />
         </div>
-        <div class="col-md-4 d-flex flex-wrap gap-1">
-            <button type="button" class="btn btn-outline-secondary btn-sm" id="btnListTools">Araçları Listele</button>
-            <button type="button" class="btn btn-brand btn-sm fw-semibold" id="btnCallVox">asi_takvimi Çağır</button>
-            <button type="button" class="btn btn-outline-secondary btn-sm" id="btnCallSlots">uygun_saatler Çağır</button>
+        <div class="col-lg-5 d-flex flex-wrap gap-1">
+            <button type="button" class="btn btn-outline-secondary btn-sm text-nowrap" id="btnListTools">Araçları Listele</button>
+            <button type="button" class="btn btn-brand btn-sm fw-semibold text-nowrap" id="btnCallVox">asi_takvimi Çağır</button>
+            <button type="button" class="btn btn-outline-secondary btn-sm text-nowrap" id="btnCallSlots">uygun_saatler Çağır</button>
         </div>
     </div>
     <pre id="mcpResponseOutput" class="bg-light border rounded p-3 mb-0 small tabular-nums mcp-console-output">Bir araç butonuna tıkladığınızda /mcp JSON-RPC yanıtı burada görüntülenecektir.</pre>
 </div>
+
+@section Scripts {
+    <script>
+        const output = document.getElementById('mcpResponseOutput');
+        async function sendMcp(method, params) {
+            const token = document.getElementById('mcpTokenInput').value.trim();
+            output.textContent = 'İstek gönderiliyor...';
+            try {
+                const response = await fetch('/mcp', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream', Authorization: 'Bearer ' + token },
+                    body: JSON.stringify({ jsonrpc: '2.0', id: Date.now(), method, params })
+                });
+                const raw = await response.text();
+                const data = raw.split('\n').find(line => line.startsWith('data:'));
+                let text;
+                try {
+                    const rpc = JSON.parse(data ? data.slice(5) : raw);
+                    const item = rpc.result?.content?.[0];
+                    if (item?.text?.startsWith('{')) item.text = JSON.parse(item.text);
+                    text = JSON.stringify(rpc, null, 2);
+                } catch { text = raw || 'Anahtarınızı kontrol edin.'; }
+                output.textContent = `HTTP ${response.status}\n${text}`;
+            } catch { output.textContent = 'MCP sunucusuna bağlanılamadı.'; }
+        }
+        document.getElementById('btnListTools').onclick = () => sendMcp('tools/list', {});
+        document.getElementById('btnCallVox').onclick = () => sendMcp('tools/call', {
+            name: 'asi_takvimi', arguments: { hayvanAdi: document.getElementById('mcpPetNameInput').value.trim() }
+        });
+        document.getElementById('btnCallSlots').onclick = () => sendMcp('tools/call', {
+            name: 'uygun_saatler', arguments: { hizmetId: 1, tarih: '@ornekGun.ToString("yyyy-MM-dd")' }
+        });
+    </script>
+}

@@ -6,10 +6,15 @@
 }
 
 <partial name="_AdminNav" />
+@if (!((Microsoft.AspNetCore.Mvc.Rendering.SelectList)ViewBag.Clinics).Any())
+{
+    <p class="alert alert-warning">Önce bir klinik ekleyin.</p>
+    return;
+}
 
 <form asp-action="@(isEdit ? "Edit" : "Create")" asp-route-id="@(isEdit ? Model.Id : null)" method="post" novalidate>
     <input type="hidden" asp-for="Id" />
-    <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2 small"></div>
+    <div asp-validation-summary="All" class="alert alert-danger py-2 small"></div>
 
     <div class="row g-4">
         <div class="col-lg-6">
@@ -17,15 +22,20 @@
                 <h1 class="h5 fw-bold mb-3">@ViewData["Title"]</h1>
 
                 <div class="mb-3">
-                    <label asp-for="ClinicId" class="form-label fw-medium"></label>
-                    <select asp-for="ClinicId" asp-items="ViewBag.Clinics" class="form-select" id="clinicSelect"></select>
+                    <label asp-for="ClinicId" for="clinicSelect" class="form-label fw-medium"></label>
+                    <select asp-for="ClinicId" asp-items="ViewBag.Clinics" class="form-select" id="clinicSelect"><option value="">Klinik seçin</option></select>
                     <span asp-validation-for="ClinicId" class="text-danger small"></span>
                 </div>
 
                 <div class="row g-3 mb-3">
                     <div class="col-md-4">
                         <label asp-for="Title" class="form-label fw-medium"></label>
-                        <input asp-for="Title" class="form-control" />
+                        <select asp-for="Title" class="form-select">
+                            @foreach (var title in PetCatalog.VetTitles)
+                            {
+                                <option value="@title">@title</option>
+                            }
+                        </select>
                         <span asp-validation-for="Title" class="text-danger small"></span>
                     </div>
                     <div class="col-md-8">
@@ -43,7 +53,7 @@
 
                 <div class="mb-3">
                     <label asp-for="Phone" class="form-label fw-medium"></label>
-                    <input asp-for="Phone" class="form-control" />
+                    <input asp-for="Phone" class="form-control" placeholder="0532 410 11 22" />
                     <span asp-validation-for="Phone" class="text-danger small"></span>
                 </div>
 
@@ -55,7 +65,7 @@
 
                 @if (!isEdit || string.IsNullOrWhiteSpace(Model.AccountEmail))
                 {
-                    <div class="row g-3 mb-3">
+                    <div class="row g-3 mb-3 align-items-end">
                         <div class="col-md-7">
                             <label asp-for="AccountEmail" class="form-label fw-medium"></label>
                             <input asp-for="AccountEmail" class="form-control" placeholder="hekim@anamnez.local" />
@@ -84,6 +94,7 @@
                 <hr />
                 <h2 class="h6 fw-bold mb-2">Verebildiği Hizmetler</h2>
                 <p class="small text-secondary mb-2">Seçilen kliniğe ait hizmetlerden hekimin uygulayabildiklerini işaretleyin:</p>
+                <p id="noServices" hidden>Bu klinik için aktif hizmet yok.</p>
                 <div class="d-grid gap-1">
                     @foreach (var svc in allServices)
                     {
@@ -91,7 +102,7 @@
                         <div class="form-check service-option" data-clinic-id="@svc.ClinicId">
                             <input class="form-check-input" type="checkbox" name="SelectedServiceIds" value="@svc.Id" id="svc_@svc.Id" @(isChecked ? "checked" : null) />
                             <label class="form-check-label small" for="svc_@svc.Id">
-                                <strong>@svc.Name</strong> <span class="text-secondary">(@svc.Clinic?.Name · @svc.DurationMinutes dk · @svc.Price.ToString("N0") TL)</span>
+                                <strong>@svc.Name</strong> <span class="text-secondary">(@svc.Clinic?.Name · @svc.DurationMinutes dk · @svc.Price.ToString("N2") TL)</span>
                             </label>
                         </div>
                     }
@@ -139,7 +150,7 @@
                 </div>
 
                 <div class="d-flex gap-2 mt-4">
-                    <button type="submit" class="btn btn-brand fw-semibold">Hekim Kaydını Kaydet</button>
+                    <button type="submit" class="btn btn-brand fw-semibold">Kaydet</button>
                     <a asp-action="Index" class="btn btn-outline-secondary">İptal</a>
                 </div>
             </div>
@@ -149,4 +160,18 @@
 
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />
+    <script>
+        const clinic = document.getElementById('clinicSelect');
+        function filterServices() {
+            let count = 0;
+            for (const row of document.querySelectorAll('.service-option')) {
+                row.hidden = row.dataset.clinicId !== clinic.value;
+                row.querySelector('input').disabled = row.hidden;
+                if (!row.hidden) count++;
+            }
+            document.getElementById('noServices').hidden = !clinic.value || count > 0;
+        }
+        clinic.onchange = filterServices;
+        filterServices();
+    </script>
 }

@@ -7,70 +7,40 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Anamnez.Web.Services.Implementations;
 
-public sealed class McpTokenService : IMcpTokenService
+// Kişisel MCP anahtarını yalnızca SHA-256 özetiyle saklar ve doğrular.
+public sealed class McpTokenService(ApplicationDbContext db, IDateTimeProvider clock) : IMcpTokenService
 {
-    private readonly ApplicationDbContext _db;
-    private readonly IDateTimeProvider _clock;
-
-    public McpTokenService(ApplicationDbContext db, IDateTimeProvider clock)
+    public async Task<string> IssueNewTokenAsync(string userId, CancellationToken ct = default)
     {
-        _db = db;
-        _clock = clock;
-    }
-
-    public async Task<string> IssueNewTokenAsync(string userId, CancellationToken cancellationToken = default)
-    {
-        var user = await _db.Users.FirstOrDefaultAsync(u => u.Id == userId, cancellationToken)
+        var user = await db.Users.FirstOrDefaultAsync(u => u.Id == userId, ct)
             ?? throw new InvalidOperationException("Kullanıcı bulunamadı.");
 
-        var randomHex = Convert.ToHexString(RandomNumberGenerator.GetBytes(20)).ToLowerInvariant();
-        var rawToken = $"anm_{randomHex}";
-
-        user.McpTokenHash = ComputeHash(rawToken);
-        user.McpTokenHint = $"anm_...{randomHex[^4..]}";
-        user.McpTokenCreatedAtUtc = _clock.UtcNow;
-
-        await _db.SaveChangesAsync(cancellationToken);
-        return rawToken;
+        var hex = Convert.ToHexString(RandomNumberGenerator.GetBytes(20)).ToLowerInvariant();
+        var raw = $"anm_{hex}";
+        user.McpTokenHash = Hash(raw);
+        user.McpTokenHint = $"anm_...{hex[^4..]}";
+        user.McpTokenCreatedAtUtc = clock.UtcNow;
+        await db.SaveChangesAsync(ct);
+        return raw;
     }
 
-    public async Task RevokeTokenAsync(string userId, CancellationToken cancellationToken = default)
+    public async Task RevokeTokenAsync(string userId, CancellationToken ct = default)
     {
-        var user = await _db.Users.FirstOrDefaultAsync(u => u.Id == userId, cancellationToken)
+        var user = await db.Users.FirstOrDefaultAsync(u => u.Id == userId, ct)
             ?? throw new InvalidOperationException("Kullanıcı bulunamadı.");
-
-        user.McpTokenHash = null;
-        user.McpTokenHint = null;
+        user.McpTokenHash = user.McpTokenHint = null;
         user.McpTokenCreatedAtUtc = null;
-
-        await _db.SaveChangesAsync(cancellationToken);
+        await db.SaveChangesAsync(ct);
     }
 
-    public async Task<ApplicationUser?> ValidateTokenAsync(string rawToken, CancellationToken cancellationToken = default)
+    public async Task<ApplicationUser?> ValidateTokenAsync(string rawToken, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(rawToken) || !rawToken.StartsWith("anm_", StringComparison.Ordinal))
-        {
             return null;
-        }
-
-        var expectedHash = ComputeHash(rawToken.Trim());
-        var user = await _db.Users
-            .AsNoTracking()
-            .FirstOrDefaultAsync(u => u.McpTokenHash == expectedHash, cancellationToken);
-
-        if (user?.McpTokenHash is null)
-        {
-            return null;
-        }
-
-        var storedBytes = Encoding.ASCII.GetBytes(user.McpTokenHash);
-        var providedBytes = Encoding.ASCII.GetBytes(expectedHash);
-        return CryptographicOperations.FixedTimeEquals(storedBytes, providedBytes) ? user : null;
+        var hash = Hash(rawToken.Trim());
+        return await db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.McpTokenHash == hash, ct);
     }
 
-    public string ComputeHash(string rawToken)
-    {
-        var bytes = SHA256.HashData(Encoding.UTF8.GetBytes(rawToken));
-        return Convert.ToHexString(bytes).ToLowerInvariant();
-    }
+    private static string Hash(string text) =>
+        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text))).ToLowerInvariant();
 }

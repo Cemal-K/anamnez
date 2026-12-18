@@ -14,48 +14,48 @@
 </head>
 <body class="d-flex flex-column">
     <header class="site-header border-bottom">
-        <nav class="navbar navbar-expand-lg">
+        <nav class="navbar navbar-expand-xl">
             <div class="container">
-                <a class="navbar-brand fw-bold" asp-area="" asp-controller="Home" asp-action="Index">
+                <a class="navbar-brand fw-bold text-nowrap" asp-area="" asp-controller="Home" asp-action="Index">
                     Anamnez
                 </a>
                 <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav" aria-controls="mainNav" aria-expanded="false" aria-label="Menüyü aç">
                     <span class="navbar-toggler-icon"></span>
                 </button>
                 <div class="collapse navbar-collapse" id="mainNav">
-                    <ul class="navbar-nav me-auto mb-2 mb-lg-0">
+                    <ul class="navbar-nav me-auto mb-2 mb-xl-0">
                         <li class="nav-item">
-                            <a class="nav-link" asp-area="" asp-controller="Home" asp-action="Index">Ana Sayfa</a>
+                            <a class="nav-link text-nowrap" asp-area="" asp-controller="Home" asp-action="Index">Ana Sayfa</a>
                         </li>
                         @if (User.Identity?.IsAuthenticated == true && (User.IsInRole(RoleNames.Member) || User.IsInRole(RoleNames.Admin)))
                         {
                             <li class="nav-item">
-                                <a class="nav-link" asp-area="" asp-controller="Pets" asp-action="Index">Evcil Hayvanlarım</a>
+                                <a class="nav-link text-nowrap" asp-area="" asp-controller="Pets" asp-action="Index">@(User.IsInRole(RoleNames.Admin) ? "Evcil Hayvanlar" : "Evcil Hayvanlarım")</a>
                             </li>
                             <li class="nav-item">
-                                <a class="nav-link" asp-area="" asp-controller="Appointments" asp-action="Index">Randevularım</a>
+                                <a class="nav-link text-nowrap" asp-area="" asp-controller="Appointments" asp-action="Index">Randevularım</a>
                             </li>
                             <li class="nav-item">
-                                <a class="nav-link fw-medium" asp-area="" asp-controller="Appointments" asp-action="Create">Randevu Al</a>
+                                <a class="nav-link fw-medium text-nowrap" asp-area="" asp-controller="Appointments" asp-action="Create">Randevu Al</a>
                             </li>
                         }
                         @if (User.Identity?.IsAuthenticated == true && User.IsInRole(RoleNames.Veterinarian))
                         {
                             <li class="nav-item">
-                                <a class="nav-link fw-semibold" asp-area="" asp-controller="VetPanel" asp-action="Index">Hekim Paneli</a>
+                                <a class="nav-link fw-semibold text-nowrap" asp-area="" asp-controller="VetPanel" asp-action="Index">Hekim Paneli</a>
                             </li>
                         }
                         @if (User.Identity?.IsAuthenticated == true && User.IsInRole(RoleNames.Admin))
                         {
                             <li class="nav-item">
-                                <a class="nav-link fw-semibold" asp-area="Admin" asp-controller="Dashboard" asp-action="Index">Yönetim Paneli</a>
+                                <a class="nav-link fw-semibold text-nowrap" asp-area="Admin" asp-controller="Dashboard" asp-action="Index">Yönetim Paneli</a>
                             </li>
                         }
                     </ul>
 
-                    <ul class="navbar-nav ms-auto align-items-lg-center gap-2">
+                    <ul class="navbar-nav ms-auto align-items-xl-center gap-2">
                         <li class="nav-item">
-                            <button type="button" class="btn btn-outline-secondary btn-sm d-inline-flex align-items-center gap-1"
+                            <button type="button" class="btn btn-outline-secondary btn-sm d-inline-flex align-items-center gap-1 text-nowrap"
                                     id="themeToggleBtn" aria-pressed="false" title="Açık / koyu tema değiştir">
                                 <span id="themeToggleText">Koyu Tema</span>
                             </button>
@@ -63,23 +63,23 @@
                         @if (User.Identity?.IsAuthenticated == true)
                         {
                             <li class="nav-item">
-                                <a class="nav-link small fw-medium" asp-area="" asp-controller="Account" asp-action="Profile">
-                                    Profil ve MCP (@User.Identity.Name)
+                                <a class="nav-link small fw-medium text-nowrap" asp-area="" asp-controller="Account" asp-action="Profile" title="@User.Identity.Name">
+                                    Profil ve MCP <span class="d-none d-xxl-inline">(@User.Identity.Name)</span>
                                 </a>
                             </li>
                             <li class="nav-item">
                                 <form asp-area="" asp-controller="Account" asp-action="Logout" method="post" class="d-inline">
-                                    <button type="submit" class="btn btn-outline-secondary btn-sm">Çıkış Yap</button>
+                                    <button type="submit" class="btn btn-outline-secondary btn-sm text-nowrap">Çıkış Yap</button>
                                 </form>
                             </li>
                         }
                         else
                         {
                             <li class="nav-item">
-                                <a class="nav-link" asp-area="" asp-controller="Account" asp-action="Login">Giriş Yap</a>
+                                <a class="nav-link text-nowrap" asp-area="" asp-controller="Account" asp-action="Login">Giriş Yap</a>
                             </li>
                             <li class="nav-item">
-                                <a class="btn btn-brand btn-sm fw-semibold" asp-area="" asp-controller="Account" asp-action="Register">Üye Ol</a>
+                                <a class="btn btn-brand btn-sm fw-semibold text-nowrap" asp-area="" asp-controller="Account" asp-action="Register">Üye Ol</a>
                             </li>
                         }
                     </ul>

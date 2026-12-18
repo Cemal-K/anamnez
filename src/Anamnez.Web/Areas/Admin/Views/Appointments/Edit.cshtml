@@ -15,42 +15,13 @@
 
             <form asp-action="Edit" asp-route-id="@Model.Id" method="post" novalidate
                   data-booking-form="true"
-                  data-service-vet-map="@ViewBag.ServiceVetMapJson">
+                  data-service-vet-map="@Model.ServiceVetMap">
                 <input type="hidden" asp-for="Id" />
                 <input type="hidden" asp-for="PetDisplay" />
                 <input type="hidden" asp-for="CurrentStatusLabel" />
                 <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2 small"></div>
 
-                <div class="mb-3">
-                    <label asp-for="ServiceItemId" class="form-label fw-medium"></label>
-                    <select asp-for="ServiceItemId" asp-items="ViewBag.Services" class="form-select" id="serviceSelect"></select>
-                    <span asp-validation-for="ServiceItemId" class="text-danger small"></span>
-                </div>
-
-                <div class="mb-3">
-                    <label asp-for="VeterinarianId" class="form-label fw-medium"></label>
-                    <select asp-for="VeterinarianId" asp-items="ViewBag.Veterinarians" class="form-select" id="vetSelect"></select>
-                    <span asp-validation-for="VeterinarianId" class="text-danger small"></span>
-                </div>
-
-                <div class="row g-3 mb-3">
-                    <div class="col-md-6">
-                        <label asp-for="Date" class="form-label fw-medium"></label>
-                        <input asp-for="Date" type="date" class="form-control tabular-nums" id="dateInput" />
-                        <span asp-validation-for="Date" class="text-danger small"></span>
-                    </div>
-                    <div class="col-md-6">
-                        <label asp-for="Time" class="form-label fw-medium"></label>
-                        <input asp-for="Time" type="time" step="1800" class="form-control tabular-nums" id="timeInput" />
-                        <span asp-validation-for="Time" class="text-danger small"></span>
-                    </div>
-                </div>
-
-                <div class="mb-4">
-                    <label asp-for="OwnerNote" class="form-label fw-medium"></label>
-                    <textarea asp-for="OwnerNote" rows="2" class="form-control"></textarea>
-                    <span asp-validation-for="OwnerNote" class="text-danger small"></span>
-                </div>
+                <partial name="~/Views/Shared/_AppointmentFields.cshtml" model="Model" />
 
                 <div class="d-flex gap-2">
                     <button type="submit" class="btn btn-brand fw-semibold">Değişiklikleri Kaydet</button>
@@ -73,4 +44,5 @@
 
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />
+    <script src="~/js/booking.js" asp-append-version="true"></script>
 }

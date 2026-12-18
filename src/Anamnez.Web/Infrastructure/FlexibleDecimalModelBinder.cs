@@ -1,76 +1,35 @@
 using System.Globalization;
+using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
 
 namespace Anamnez.Web.Infrastructure;
 
-public sealed class FlexibleDecimalModelBinderProvider : IModelBinderProvider
+public sealed class FlexibleDecimalModelBinder : IModelBinderProvider, IModelBinder
 {
-    public IModelBinder? GetBinder(ModelBinderProviderContext context)
+    public IModelBinder? GetBinder(ModelBinderProviderContext context) =>
+        context.Metadata.UnderlyingOrModelType == typeof(decimal) ? this : null;
+
+    public Task BindModelAsync(ModelBindingContext context)
     {
-        var modelType = context.Metadata.UnderlyingOrModelType;
-        if (modelType == typeof(decimal))
+        var key = context.ModelName;
+        var value = context.ValueProvider.GetValue(key);
+        if (value == ValueProviderResult.None) return Task.CompletedTask;
+        context.ModelState.SetModelValue(key, value);
+        // Tek nokta da virgül de ondalık ayırıcıdır; binlik nokta (1.250) yanlış okunmasın diye reddedilir.
+        var text = value.FirstValue?.Trim().Replace(" ", "") ?? "";
+        if (Regex.IsMatch(text, @"^[+-]?\d{1,3}(\.\d{3})+$"))
         {
-            return new FlexibleDecimalModelBinder();
-        }
-
-        return null;
-    }
-}
-
-public sealed class FlexibleDecimalModelBinder : IModelBinder
-{
-    public Task BindModelAsync(ModelBindingContext bindingContext)
-    {
-        var valueResult = bindingContext.ValueProvider.GetValue(bindingContext.ModelName);
-        if (valueResult == ValueProviderResult.None)
-        {
+            context.ModelState.AddModelError(key, "Binlik ayırıcı kullanmayın (örnek: 1250 veya 1250,50).");
             return Task.CompletedTask;
         }
-
-        bindingContext.ModelState.SetModelValue(bindingContext.ModelName, valueResult);
-        var raw = valueResult.FirstValue?.Trim();
-
-        if (string.IsNullOrEmpty(raw))
-        {
-            if (bindingContext.ModelMetadata.IsReferenceOrNullableType)
-            {
-                bindingContext.Result = ModelBindingResult.Success(null);
-            }
-
-            return Task.CompletedTask;
-        }
-
-        var normalized = NormalizeDecimalInput(raw);
-        if (decimal.TryParse(normalized, NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var parsed))
-        {
-            bindingContext.Result = ModelBindingResult.Success(parsed);
-            return Task.CompletedTask;
-        }
-
-        bindingContext.ModelState.TryAddModelError(
-            bindingContext.ModelName,
-            "Geçerli bir sayısal değer giriniz (örnek: 4,30 veya 4.30).");
+        if (text.Contains(',') && text.Contains('.'))
+            text = text.Replace(text.LastIndexOf(',') > text.LastIndexOf('.') ? "." : ",", "");
+        const NumberStyles style = NumberStyles.AllowDecimalPoint | NumberStyles.AllowLeadingSign;
+        if (decimal.TryParse(text.Replace(',', '.'), style, CultureInfo.InvariantCulture, out var number))
+            context.Result = ModelBindingResult.Success(number);
+        else if (text == "" && context.ModelMetadata.IsReferenceOrNullableType)
+            context.Result = ModelBindingResult.Success(null);
+        else context.ModelState.AddModelError(key, "Geçerli bir sayı girin (örnek: 3,5 veya 3.5).");
         return Task.CompletedTask;
-    }
-
-    private static string NormalizeDecimalInput(string raw)
-    {
-        var compact = raw.Replace(" ", string.Empty);
-        var lastComma = compact.LastIndexOf(',');
-        var lastDot = compact.LastIndexOf('.');
-
-        if (lastComma >= 0 && lastDot >= 0)
-        {
-            return lastComma > lastDot
-                ? compact.Replace(".", string.Empty).Replace(',', '.')
-                : compact.Replace(",", string.Empty);
-        }
-
-        if (lastComma >= 0)
-        {
-            return compact.Replace(',', '.');
-        }
-
-        return compact;
     }
 }

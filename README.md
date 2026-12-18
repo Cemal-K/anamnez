@@ -5,75 +5,70 @@
 - **Ders Grubu:** 1. Öğretim B Grubu
 - **GitHub Bağlantısı:** https://github.com/Cemal-K/anamnez
 
----
+## Genel bakış
 
-## 1. Genel Bakış ve Mimari
+Anamnez'i Sakarya Üniversitesi Web Programlama dersi için hazırladım. Üye, hayvanının aşı karnesini ve muayene notlarını görebilir. Randevu alırken önce hizmeti ve günü seçer. Sistem o hizmeti veren hekimleri ve boş saatleri gösterir. Yeni randevu **Bekliyor** durumundadır. Yönetici veya ilgili hekim randevuyu onaylar ya da reddeder. Hekim muayeneden sonra notunu ve varsa uyguladığı aşıyı kaydeder.
 
-Sakarya Üniversitesi Web Programlama dersi projesi olarak geliştirilen **Anamnez**; birden fazla veteriner kliniğinin sunduğu hizmetleri, hekim uzmanlık ve haftalık çalışma saatlerini, evcil hayvanların aşı takvimlerini ve hasta randevu süreçlerini yöneten bütünleşik bir web uygulamasıdır.
+Örneğin 11.00'de başlayan 30 dakikalık muayene 11.30'da biter. Aynı hekim veya hayvan için 11.15'e ikinci randevu verilemez, 11.30'a verilebilir. `AppointmentService` bu kontrolü hem yeni kayıtta hem de saat değişikliğinde yapar. Kontrol ve kayıt aynı veritabanı işlemi içindedir.
 
-İş kuralları (`Services/` katmanı) tek bir merkezde toplanmıştır. Böylece Razor MVC ekranları, LINQ filtreli REST API uçları (`/api/v1/...`) ve yapay zeka asistanlarının bağlandığı MCP sunucusu (`/mcp`) birebir aynı randevu çakışma hesabı, süre doğrulaması ve sahiplik (IDOR) kurallarını çalıştırır.
+Projede ASP.NET Core MVC, C#, EF Core, SQLite ve Identity kullandım. Razor ekranları, REST API ve MCP araçları aynı servisleri çağırır. `PetService`, üyenin yalnızca kendi hayvanlarına erişmesini sağlar. Hekimin karneyi açabilmesi için hayvanın kendisine atanmış, iptal edilmemiş ve reddedilmemiş bir randevusu olmalıdır.
 
-### Kullanılan Teknolojiler
+## Kurulum
 
-- **Çatı ve Dil:** ASP.NET Core MVC (.NET 10 LTS), C#
-- **Veri Katmanı:** Entity Framework Core 10 (Code First, Migration), SQLite, LINQ
-- **Kimlik ve Yetkilendirme:** ASP.NET Core Identity (`Admin`, `Veteriner`, `Uye` rolleri, lockout koruması, kullanıcı/IP bazlı `RateLimiter`) ve `SHA-256` özetli kişisel MCP `Bearer` anahtar doğrulaması
-- **Yapay Zeka Protokolü:** `ModelContextProtocol.AspNetCore` (v2.4.1, Streamable HTTP)
-- **Ön Yüz:** HTML5, CSS3, Bootstrap 5.3 (site geneli Açık/Koyu tema), JavaScript, jQuery ve Türkçe ondalık destekli jQuery Unobtrusive Validation
-- **Güvenlik ve Test:** Strict CSP (`unsafe-inline`'sız `script-src`), xUnit ve `WebApplicationFactory` HTTP/MCP entegrasyon testleri (`tests/Anamnez.Tests`, 19 test)
+.NET 10 SDK kurulu olmalı. Terminali `anamnez` klasörünün bulunduğu üst klasörde açın. İlk komut sizi `Anamnez.sln` dosyasının bulunduğu proje klasörüne götürür. İkinci komutu bu klasörden çalıştırın:
 
----
-
-## 2. Kurulum ve Çalıştırma
-
-Depoda herhangi bir veritabanı parolası veya gizli API anahtarı tutulmaz. Uygulama ilk kez çalıştırıldığında EF Core Migration tablolarını otomatik oluşturur ve `DbSeeder` ile örnek klinikleri, hekimleri, hizmetleri ve kullanıcıları yükler.
-
-```bash
-dotnet restore Anamnez.sln
-dotnet build Anamnez.sln --configuration Release
-dotnet test Anamnez.sln --configuration Release
-dotnet run --project src/Anamnez.Web/Anamnez.Web.csproj
+```powershell
+cd anamnez
+dotnet run --project src/Anamnez.Web
 ```
 
-Tarayıcıdan `http://localhost:5140` adresine giderek sistemi kullanabilirsiniz.
+PowerShell `C:\Windows\System32` gibi başka bir klasörde açıldıysa ve proje `C:\anamnez` konumundaysa ilk komut yerine `cd C:\anamnez` yazın.
 
-### Hazır Demo Hesapları
+Tarayıcıda `http://localhost:5140` adresini açın. İlk çalıştırmada EF Core tabloları oluşturur, `DbSeeder` örnek kayıtları ekler. SQLite dosyası `src/Anamnez.Web/anamnez.db` konumundadır.
 
-| Rol | E-posta Adresi | Şifre | Yetki Kapsamı |
-| :--- | :--- | :--- | :--- |
-| **Admin** | `b241210047@sakarya.edu.tr` | `sau` | Klinik, hizmet, veteriner, aşı, randevu CRUD ve ciro raporları |
-| **Veteriner** | `elif.yilmaz@anamnez.local` | `vet123` | Kendisine atanan randevuları onaylama/reddetme ve muayene notu girme |
-| **Veteriner** | `burak.kaya@anamnez.local` | `vet123` | Cerrahi ve diş sağlığı randevu yönetimi |
-| **Üye (Hayvan Sahibi)** | `ahmet.demir@ornek.com` | `uye123` | `Pamuk` ve `Cesur` aşı karnesi, randevu alma ve kişisel MCP anahtarı |
-| **Üye (Hayvan Sahibi)** | `selin.koc@ornek.com` | `uye123` | `Maviş` kaydı (üyeler arası IDOR erişim engeli testi için) |
+### Demo hesapları
 
----
+| Rol | Ad soyad | E-posta | Şifre |
+| --- | --- | --- | --- |
+| Admin | Cemal Koparan | `b241210047@sakarya.edu.tr` | `sau` |
+| Veteriner | Uzm. Vet. Hekim Nehir Tunalı | `nehir.tunali@anamnez.local` | `vet123` |
+| Veteriner | Burak Kaya | `burak.kaya@anamnez.local` | `vet123` |
+| Veteriner | Zeynep Arslan | `zeynep.arslan@anamnez.local` | `vet123` |
+| Üye | Kerem Sarıgül | `kerem.sarigul@ornek.com` | `uye123` |
+| Üye | Selin Koç | `selin.koc@ornek.com` | `uye123` |
 
-## 3. Veritabanı Modeli (ER Diyagramı)
+<details>
+<summary>Kısa kullanım rehberi</summary>
 
-Veritabanı şeması Code First yaklaşımıyla modellenmiş; para birimi alanlarında `decimal(10,2)`, yabancı anahtarlarda açık indeksler ve finansal/klinik geçmişi koruyan `DeleteBehavior.Restrict` kuralları uygulanmıştır.
+Kerem'in hesabıyla giriş yapıp **Evcil Hayvanlarım** sayfasından Pamuk'un aşı karnesini açın. Cesur da aynı hesaba kayıtlıdır. Maviş ise Selin'e aittir. Pamuk için Nehir Tunalı'dan bir muayene randevusu alın. Çıkış yapıp Nehir'in hesabıyla girdiğinizde bu talebi hekim panelinden onaylayabilirsiniz. Yönetici panelinde klinikleri, hizmet sürelerini ve ücretleri, hekimlerin çalışma saatlerini, hayvanları, aşıları ve randevuları düzenleyebilirsiniz.
+
+</details>
+
+## Veritabanı ve ER diyagramı
+
+Bir hekim birden çok hizmet verebilir. Aynı hizmeti birden çok hekim de verebildiği için bu ilişkiyi `VeterinarianService` tablosunda tuttum. Randevuda süre ve ücret ayrıca kayıtlıdır. Böylece hizmetin fiyatı değişse de geçmiş muayenenin ücreti değişmez.
 
 ```mermaid
 erDiagram
     ApplicationUser ||--o{ Pet : "sahiptir (OwnerId)"
-    ApplicationUser ||--o| Veterinarian : "hekim hesabi (UserId)"
+    ApplicationUser |o--o| Veterinarian : "hekim hesabı (UserId)"
     Clinic ||--o{ ServiceItem : "sunar"
-    Clinic ||--o{ Veterinarian : "gorevlendirir"
-    Clinic ||--o{ Appointment : "ev sahipligi yapar"
-    Veterinarian ||--o{ VetAvailability : "calisma saatleri"
-    Veterinarian ||--o{ VeterinarianService : "uzmanlik hizmeti"
+    Clinic ||--o{ Veterinarian : "görevlendirir"
+    Clinic ||--o{ Appointment : "ev sahipliği yapar"
+    Veterinarian ||--o{ VetAvailability : "çalışma saatleri"
+    Veterinarian ||--o{ VeterinarianService : "uzmanlık hizmeti"
     ServiceItem ||--o{ VeterinarianService : "verilebilir"
-    Pet ||--o{ VaccinationRecord : "asi gecmisi"
-    Veterinarian ||--o{ VaccinationRecord : "uygulayan hekim"
-    Pet ||--o{ Appointment : "randevu alir"
+    Pet ||--o{ VaccinationRecord : "aşı geçmişi"
+    Veterinarian |o--o{ VaccinationRecord : "uygulayan hekim"
+    Pet ||--o{ Appointment : "randevu alır"
     Veterinarian ||--o{ Appointment : "muayene eder"
-    ServiceItem ||--o{ Appointment : "islem turu"
+    ServiceItem ||--o{ Appointment : "işlem türü"
 
     ApplicationUser {
         string Id PK
         string FullName
         string Email
-        string McpTokenHash "Unique SHA-256"
+        string McpTokenHash "Benzersiz SHA-256 özeti"
         string McpTokenHint
     }
 
@@ -151,14 +146,12 @@ erDiagram
     }
 ```
 
----
-
-## 4. Ekran Görüntüleri
+## Ekran görüntüleri
 
 ### Ana Sayfa ve Aktif Klinikler
 ![Ana Sayfa](docs/screenshots/01-anasayfa.png)
 
-### Admin Yönetim Paneli ve Ciro Özeti
+### Yönetici paneli ve ciro özeti
 ![Admin Yönetim Paneli](docs/screenshots/02-admin-panel.png)
 
 ### Veteriner Hekim Uzmanlık, Hizmet ve Haftalık Müsaitlik Tanımı
@@ -167,27 +160,29 @@ erDiagram
 ### Evcil Hayvan (`Pamuk`) Aşı Takvimi ve Muayene Karnesi
 ![Pamuk Aşı Karnesi](docs/screenshots/04-pamuk-asi-karnesi.png)
 
-### Süre ve Çakışma Hesaplı Canlı Randevu Saat Seçici
+### Randevu için boş saat seçimi
 ![Canlı Randevu Saat Seçici](docs/screenshots/05-randevu-slot-secici.png)
 
 ### Veteriner Hekim Randevu Onay ve Muayene Notu Paneli
 ![Veteriner Hekim Paneli](docs/screenshots/07-veteriner-paneli.png)
 
----
+## REST API
 
-## 5. REST API Uçları ve Örnek İstek / Cevap
+Adreslerin başına `/api/v1` gelir. Hekim ve boş saat sorguları herkese açıktır. Diğer isteklerde oturum bilgisi veya `Authorization: Bearer <anahtar>` gerekir. Sonuçlar LINQ ile filtrelenir ve DTO olarak döner.
 
-API katmanı doğrudan veritabanı varlıklarını (`Entity`) döndürmez; tüm çıktılar DTO kayıtlarına (`VeterinarianDirectoryDto`, `AvailableVetSlotsDto`, `PetVaccinationScheduleDto`, `ServiceRevenueReportItemDto`) dönüştürülür ve hatalarda RFC 9457 `ProblemDetails` (`400`, `401`, `403`, `404`, `409`) kullanılır.
+| İstek | Sonuç |
+| --- | --- |
+| `GET /veterinarians` | `clinicId`, `serviceId` ve `specialty` ile hekim arama |
+| `GET /appointments/available-slots?serviceId=1&date=2027-04-12` | Seçilen günün boş saatleri. İstenirse `veterinarianId` verilebilir. |
+| `GET /pets/{petId}/vaccinations?upcomingOnly=false` | Hayvanın aşı karnesi |
+| `GET /reports/service-revenue` | Yönetici için hizmet bazında ciro. Filtreler: `clinicId`, `fromDate`, `toDate` |
+| `GET /appointments` | Üyenin kendi randevuları veya hekime atanan randevular |
+| `GET /appointments/{id}` | Tek randevunun ayrıntıları |
+| `POST /appointments` | `petId`, `serviceItemId`, `veterinarianId`, `startAt` ve isteğe bağlı `ownerNote` ile yeni randevu |
 
-| Metot ve Uç | Yetki | LINQ İşlevi ve Durum Kodları |
-| :--- | :--- | :--- |
-| `GET /api/v1/veterinarians?clinicId=&serviceId=&specialty=` | Herkese Açık | Klinik, hizmet veya uzmanlık alanına göre aktif hekimleri filtreler (`200`) |
-| `GET /api/v1/appointments/available-slots?serviceId=1&date=2026-12-15` | Herkese Açık | Hizmet süresini ve mevcut randevuları hesaba katarak boş saatleri listeler (`200`, `400`, `404`) |
-| `GET /api/v1/pets/{petId}/vaccinations?upcomingOnly=false` | Üye / Hekim / Admin | Hayvanın geçmiş ve yaklaşan aşılarını döndürür; IDOR kontrolü uygular (`200`, `401`, `403`, `404`) |
-| `GET /api/v1/reports/service-revenue?clinicId=&fromDate=&toDate=` | Admin | Hizmet türüne göre randevu adedi ve tamamlanan ciro raporu üretir (`200`, `401`, `403`) |
-| `POST /api/v1/appointments` | Üye / Admin | Çakışma kontrolü yaparak `Bekliyor` durumunda yeni randevu açar (`201`, `400`, `403`, `409`) |
+Yeni kayıt `201`, çakışma `409`, geçersiz istek `400`, eksik oturum veya anahtar `401`, yetkisiz erişim `403`, bulunamayan kayıt `404` döndürür.
 
-### Örnek İstek
+### Örnek istek
 
 ```http
 GET /api/v1/veterinarians?specialty=Cerrahi HTTP/1.1
@@ -219,18 +214,16 @@ Accept: application/json
 }
 ```
 
----
+## MCP araçları
 
-## 6. Yapay Zeka Entegrasyonu - MCP Sunucusu (`/mcp`)
+Profil sayfasından kişisel bir anahtar üretin. `anm_` ile başlayan anahtarın tamamı yalnızca üretildiğinde gösterilir. Veritabanında doğrulama için SHA-256 özeti, ekranda tanımak için son dört karakteri ve oluşturma tarihi tutulur. Anahtarı aynı sayfadan iptal edebilirsiniz. Anahtarsız `/mcp` isteği `401` döner.
 
-Uygulama, resmî `ModelContextProtocol.AspNetCore` paketiyle `/mcp` adresinde yetkilendirilmiş bir MCP sunucusu barındırır. Her üye kendi profil ekranından tek tıkla `anm_...` biçiminde kişisel bir `Bearer` anahtarı üretir; veritabanında bu anahtarın yalnızca `SHA-256` özeti saklanır. Anahtar olmadan yapılan tüm `/mcp` çağrıları `HTTP 401 Unauthorized` ile reddedilir.
+- `hayvanlarim_ve_ozet()` hayvanlarınızı, son beş randevunuzu ve hizmetlerle hekimlerin numaralarını listeler.
+- `uygun_saatler(hizmetId, tarih)` seçilen günün boş saatlerini gösterir. Tarihi `YYYY-MM-DD` biçiminde yazın.
+- `asi_takvimi(hayvanAdi, hayvanId?)` yapılan aşıları ve sonraki dozları gösterir. Aynı isimde iki hayvan varsa `hayvanId` ile seçim yapın.
+- `randevu_olustur(hayvanAdi, hizmetId, veterinerId, tarihSaat, not?, hayvanId?)` gerçek bir randevu kaydeder. `tarihSaat` biçimi `YYYY-MM-DD HH:mm` olmalıdır.
 
-### Sunulan MCP Araçları
-
-1. **`hayvanlarim_ve_ozet()`**: Oturum sahibi üyenin kayıtlı evcil hayvanlarını, son muayene notlarını ve aktif `hizmetId` / `veterinerId` listesini döner.
-2. **`uygun_saatler(hizmetId, tarih)`**: Seçilen tarihte ilgili hizmeti verebilen hekimlerin çakışmasız boş randevu saatlerini listeler.
-3. **`asi_takvimi(hayvanAdi)`**: Yalnızca oturum sahibi üyeye ait olan hayvanın (örneğin `"Pamuk"`) geçmiş aşılarını ve kalan gün hesabıyla yaklaşan doz tarihlerini döner.
-4. **`randevu_olustur(hayvanAdi, hizmetId, veterinerId, tarihSaat, not)`** *(Veri Yazan Araç)*: `AppointmentService` üzerinden `"Bekliyor"` durumunda yeni randevu oluşturur; hekim mesaisi dışında veya mevcut bir randevu ile süre çakışması varsa açık Türkçe nedenini döner.
+Önce profil sayfasındaki konsolda **Araçları Listele** düğmesine basın. Ardından Kerem'in hesabıyla `asi_takvimi` aracını Pamuk için deneyin. Harici istemci örneklerinde `anm_<profil_sayfasindan_uretilen_anahtar>` yerine kendi anahtarınızın tamamını yazın. Anahtarı depoya eklemeyin.
 
 ### MCP Inspector, Claude Code ve VS Code Bağlantısı
 

@@ -1,3 +1,4 @@
+@inject Anamnez.Web.Services.Interfaces.IDateTimeProvider Clock
 @model VaccinationRecord
 @{
     var isEdit = Model.Id > 0;
@@ -5,6 +6,11 @@
 }
 
 <partial name="_AdminNav" />
+@if (!((Microsoft.AspNetCore.Mvc.Rendering.SelectList)ViewBag.Pets).Any())
+{
+    <p class="alert alert-warning">Önce bir evcil hayvan ekleyin.</p>
+    return;
+}
 
 <div class="row justify-content-center">
     <div class="col-lg-7">
@@ -17,14 +23,20 @@
 
                 <div class="mb-3">
                     <label asp-for="PetId" class="form-label fw-medium"></label>
-                    <select asp-for="PetId" asp-items="ViewBag.Pets" class="form-select"></select>
+                    <select asp-for="PetId" asp-items="ViewBag.Pets" class="form-select"><option value="">Hayvan seçin</option></select>
                     <span asp-validation-for="PetId" class="text-danger small"></span>
                 </div>
 
                 <div class="row g-3 mb-3">
                     <div class="col-md-7">
                         <label asp-for="VaccineName" class="form-label fw-medium"></label>
-                        <input asp-for="VaccineName" class="form-control" placeholder="Kuduz Aşısı, Karma Aşı..." />
+                        <select asp-for="VaccineName" class="form-select">
+                            <option value="">Aşı seçin</option>
+                            @foreach (var vaccine in PetCatalog.CommonVaccines)
+                            {
+                                <option value="@vaccine">@vaccine</option>
+                            }
+                        </select>
                         <span asp-validation-for="VaccineName" class="text-danger small"></span>
                     </div>
                     <div class="col-md-5">
@@ -37,12 +49,12 @@
                 <div class="row g-3 mb-3">
                     <div class="col-md-6">
                         <label asp-for="AdministeredDate" class="form-label fw-medium"></label>
-                        <input asp-for="AdministeredDate" type="date" class="form-control tabular-nums" />
+                        <input asp-for="AdministeredDate" type="date" max="@Clock.TodayLocal.ToString("yyyy-MM-dd")" data-msg-max="Uygulama tarihi bugünden sonra olamaz." class="form-control tabular-nums" />
                         <span asp-validation-for="AdministeredDate" class="text-danger small"></span>
                     </div>
                     <div class="col-md-6">
                         <label asp-for="NextDueDate" class="form-label fw-medium"></label>
-                        <input asp-for="NextDueDate" type="date" class="form-control tabular-nums" />
+                        <input asp-for="NextDueDate" type="date" data-msg-min="Sonraki doz tarihi uygulamadan önce olamaz." class="form-control tabular-nums" />
                         <span asp-validation-for="NextDueDate" class="text-danger small"></span>
                     </div>
                 </div>
@@ -52,6 +64,7 @@
                     <select asp-for="VeterinarianId" asp-items="ViewBag.Veterinarians" class="form-select">
                         <option value="">-- Seçiniz (İsteğe Bağlı) --</option>
                     </select>
+                    <span asp-validation-for="VeterinarianId" class="text-danger small"></span>
                 </div>
 
                 <div class="mb-4">
@@ -71,4 +84,11 @@
 
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />
+    <script>
+        const applied = document.getElementById('AdministeredDate');
+        const nextDose = document.getElementById('NextDueDate');
+        function updateMinimum() { nextDose.min = applied.value; }
+        applied.addEventListener('input', updateMinimum);
+        updateMinimum();
+    </script>
 }

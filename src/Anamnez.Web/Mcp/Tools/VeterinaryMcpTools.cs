@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Globalization;
 using System.Security.Claims;
+using System.Text.Encodings.Web;
 using System.Text.Json;
 using Anamnez.Web.Data;
 using Anamnez.Web.Domain.Constants;
@@ -11,174 +12,94 @@ using ModelContextProtocol.Server;
 
 namespace Anamnez.Web.Mcp.Tools;
 
+// Yapay zeka istemcilerinin /mcp üzerinden çağırdığı 4 araç.
 [McpServerToolType]
-public sealed class VeterinaryMcpTools
+public sealed class VeterinaryMcpTools(
+    IHttpContextAccessor http,
+    IPetService petService,
+    IAppointmentService appointmentService,
+    ApplicationDbContext db)
 {
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
         WriteIndented = true,
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-        Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping
+        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
     };
 
-    private readonly IHttpContextAccessor _httpContextAccessor;
-    private readonly IPetService _petService;
-    private readonly IAppointmentService _appointmentService;
-    private readonly ApplicationDbContext _db;
-
-    public VeterinaryMcpTools(
-        IHttpContextAccessor httpContextAccessor,
-        IPetService petService,
-        IAppointmentService appointmentService,
-        ApplicationDbContext db)
+    private ClaimsPrincipal CurrentUser()
     {
-        _httpContextAccessor = httpContextAccessor;
-        _petService = petService;
-        _appointmentService = appointmentService;
-        _db = db;
+        var user = http.HttpContext?.User;
+        if (user?.Identity?.IsAuthenticated != true || string.IsNullOrEmpty(user.FindFirstValue(ClaimTypes.NameIdentifier)))
+            throw new UnauthorizedAccessException("Geçerli bir MCP erişim anahtarı gerekir.");
+        return user;
     }
+
+    private string UserId => CurrentUser().FindFirstValue(ClaimTypes.NameIdentifier)!;
 
     [McpServerTool(Name = "hayvanlarim_ve_ozet")]
-    [Description("Oturum sahibi kullanıcının kayıtlı evcil hayvanlarını, son randevularını ve randevu almada kullanılabilecek aktif klinik hizmet/hekim kimlik numaralarını listeler.")]
-    public async Task<string> GetMyPetsAndCatalogAsync(CancellationToken cancellationToken = default)
+    [Description("Üyenin hayvanlarını, son 5 randevusunu ve aktif hizmet/hekim listesini döndürür.")]
+    public async Task<string> GetMyPetsAndCatalogAsync(CancellationToken ct = default)
     {
-        var user = RequireAuthenticatedPrincipal();
-        var userId = user.FindFirstValue(ClaimTypes.NameIdentifier)!;
-
-        var pets = await _petService.GetPetsForOwnerAsync(userId, cancellationToken);
-        var appointments = await _appointmentService.GetAppointmentsForMemberAsync(userId, take: 5, cancellationToken);
-        var services = await _db.ServiceItems
-            .AsNoTracking()
-            .Where(s => s.IsActive && s.Clinic!.IsActive)
-            .Include(s => s.Clinic)
-            .OrderBy(s => s.Id)
-            .Select(s => new
-            {
-                hizmetId = s.Id,
-                hizmetAdi = s.Name,
-                klinik = s.Clinic!.Name,
-                sureDakika = s.DurationMinutes,
-                ucretTl = s.Price
-            })
-            .ToListAsync(cancellationToken);
-
-        var vets = await _appointmentService.QueryVeterinariansAsync(null, null, null, cancellationToken);
-
-        var payload = new
-        {
-            evcilHayvanlarim = pets,
-            sonRandevularim = appointments,
-            aktifHizmetler = services,
-            aktifVeterinerHekimler = vets
-        };
-
-        return JsonSerializer.Serialize(payload, JsonOptions);
-    }
-
-    [McpServerTool(Name = "uygun_saatler")]
-    [Description("Seçilen hizmet kimliği (hizmetId) ve tarih (YYYY-MM-DD) için o gün müsait olan veteriner hekimleri ve boş randevu saatlerini listeler.")]
-    public async Task<string> GetAvailableHoursAsync(
-        [Description("Sorgulanacak hizmetin sayısal kimliği (hizmetId).")] int hizmetId,
-        [Description("Sorgulanacak tarih (YYYY-MM-DD biçiminde, örn: 2026-12-15).")] string tarih,
-        CancellationToken cancellationToken = default)
-    {
-        _ = RequireAuthenticatedPrincipal();
-
-        if (!DateOnly.TryParseExact(tarih?.Trim(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsedDate))
-        {
-            return "Geçersiz tarih biçimi. Lütfen tarihi YYYY-MM-DD biçiminde belirtin (örnek: 2026-12-15).";
-        }
-
-        var (found, slots, error) = await _appointmentService.GetAvailableSlotsAsync(hizmetId, parsedDate, null, cancellationToken);
-        if (!found || !string.IsNullOrEmpty(error))
-        {
-            return error ?? "Hizmet bulunamadı.";
-        }
+        var userId = UserId;
+        var services = await db.ServiceItems.AsNoTracking()
+            .Where(s => s.IsActive && s.Clinic!.IsActive).OrderBy(s => s.Id)
+            .Select(s => new { hizmetId = s.Id, hizmetAdi = s.Name, klinik = s.Clinic!.Name, sureDakika = s.DurationMinutes, ucretTl = s.Price })
+            .ToListAsync(ct);
 
         return JsonSerializer.Serialize(new
         {
-            tarih = parsedDate.ToString("yyyy-MM-dd"),
-            hizmetId,
-            uygunHekimVeSaatler = slots
+            evcilHayvanlarim = await petService.GetPetsForOwnerAsync(userId, ct),
+            sonRandevularim = await appointmentService.GetAppointmentsForMemberAsync(userId, 5, ct),
+            aktifHizmetler = services,
+            aktifVeterinerHekimler = await appointmentService.QueryVeterinariansAsync(null, null, null, ct)
         }, JsonOptions);
     }
 
-    [McpServerTool(Name = "asi_takvimi")]
-    [Description("Oturum sahibi üyenin belirtilen isimdeki evcil hayvanının (örn: Pamuk) geçmiş aşılarını ve yaklaşan aşı tarihlerini döndürür.")]
-    public async Task<string> GetVaccinationScheduleAsync(
-        [Description("Evcil hayvanın adı (örn: Pamuk).")] string hayvanAdi,
-        [Description("Aynı isimde birden fazla hayvanınız varsa sayısal hayvan kimliği (isteğe bağlı).")] int? hayvanId = null,
-        CancellationToken cancellationToken = default)
+    [McpServerTool(Name = "uygun_saatler")]
+    [Description("Seçilen hizmet ve tarih (YYYY-MM-DD) için müsait hekimleri ve boş saatleri döndürür.")]
+    public async Task<string> GetAvailableHoursAsync(int hizmetId, string tarih, CancellationToken ct = default)
     {
-        var user = RequireAuthenticatedPrincipal();
-        var userId = user.FindFirstValue(ClaimTypes.NameIdentifier)!;
+        _ = CurrentUser();
+        if (!DateOnly.TryParseExact(tarih?.Trim(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date))
+            return "Tarihi YYYY-MM-DD biçiminde yazın (örnek: 2027-04-12).";
 
-        var (matched, ambiguous) = await _petService.ResolveOwnerPetAsync(userId, hayvanAdi, hayvanId, cancellationToken);
-        if (ambiguous.Count > 1)
-        {
-            var options = string.Join(", ", ambiguous.Select(p => $"id={p.Id} ({p.Name} - {p.Species}/{p.Breed})"));
-            return $"Hesabınızda '{hayvanAdi}' isimli birden fazla evcil hayvan kayıtlı: {options}. Lütfen 'hayvanId' parametresiyle hangisini sorgulamak istediğinizi belirtin.";
-        }
+        var (found, slots, error) = await appointmentService.GetAvailableSlotsAsync(hizmetId, date, null, ct);
+        if (!found || !string.IsNullOrEmpty(error)) return error ?? "Hizmet bulunamadı.";
 
-        if (matched is null)
-        {
-            return $"Hesabınıza kayıtlı '{hayvanAdi}' isimli bir evcil hayvan bulunamadı. Lütfen 'hayvanlarim_ve_ozet' aracıyla kayıtlı hayvanlarınızı kontrol edin.";
-        }
+        return JsonSerializer.Serialize(new { tarih = date.ToString("yyyy-MM-dd"), hizmetId, uygunHekimVeSaatler = slots }, JsonOptions);
+    }
 
-        var (_, schedule) = await _petService.GetVaccinationScheduleByIdAsync(
-            matched.Id,
-            userId,
-            isAdmin: false,
-            isVeterinarian: false,
-            upcomingOnly: false,
-            cancellationToken);
+    [McpServerTool(Name = "asi_takvimi")]
+    [Description("Üyenin belirttiği evcil hayvanın geçmiş ve yaklaşan aşılarını döndürür.")]
+    public async Task<string> GetVaccinationScheduleAsync(string hayvanAdi, int? hayvanId = null, CancellationToken ct = default)
+    {
+        var userId = UserId;
+        var (petId, error) = await FindPetAsync(userId, hayvanAdi, hayvanId, ct);
+        if (error != null) return error;
 
+        var (_, schedule) = await petService.GetVaccinationScheduleByIdAsync(petId, userId, false, false, false, ct);
         return JsonSerializer.Serialize(schedule, JsonOptions);
     }
 
     [McpServerTool(Name = "randevu_olustur")]
-    [Description("Oturum sahibi üyenin evcil hayvanı için 'Bekliyor' durumunda yeni bir veteriner randevusu oluşturur; saat çakışması veya mesai uyumsuzluğu varsa nedenini açıklar.")]
+    [Description("Üyenin hayvanı için 'Bekliyor' durumunda yeni randevu oluşturur (YYYY-MM-DD HH:mm).")]
     public async Task<string> CreateAppointmentAsync(
-        [Description("Randevu alınacak evcil hayvanın adı (örn: Pamuk).")] string hayvanAdi,
-        [Description("Alınacak hizmetin sayısal kimliği (hizmetId).")] int hizmetId,
-        [Description("Seçilen veteriner hekimin sayısal kimliği (veterinerId).")] int veterinerId,
-        [Description("Randevu başlangıç tarih ve saati (YYYY-MM-DD HH:mm biçiminde, örn: 2026-12-15 11:00).")] string tarihSaat,
-        [Description("İsteğe bağlı hasta sahibi şikayet veya bilgi notu.")] string? not = null,
-        [Description("Aynı isimde birden fazla hayvanınız varsa sayısal hayvan kimliği (isteğe bağlı).")] int? hayvanId = null,
-        CancellationToken cancellationToken = default)
+        string hayvanAdi, int hizmetId, int veterinerId, string tarihSaat,
+        string? not = null, int? hayvanId = null, CancellationToken ct = default)
     {
-        var user = RequireAuthenticatedPrincipal();
+        var user = CurrentUser();
         var userId = user.FindFirstValue(ClaimTypes.NameIdentifier)!;
-        var isAdmin = user.IsInRole(RoleNames.Admin);
-
-        if (!hayvanId.HasValue && string.IsNullOrWhiteSpace(hayvanAdi))
-        {
-            return "Evcil hayvan adı boş bırakılamaz.";
-        }
-
-        var (pet, ambiguous) = await _petService.ResolveOwnerPetAsync(userId, hayvanAdi, hayvanId, cancellationToken);
-        if (ambiguous.Count > 1)
-        {
-            var options = string.Join(", ", ambiguous.Select(p => $"id={p.Id} ({p.Name} - {p.Species}/{p.Breed})"));
-            return $"Hesabınızda '{hayvanAdi}' isimli birden fazla evcil hayvan kayıtlı: {options}. Lütfen 'hayvanId' parametresiyle hangisi için randevu alacağınızı belirtin.";
-        }
-
-        if (pet is null)
-        {
-            return $"Hesabınıza kayıtlı '{hayvanAdi}' isimli bir evcil hayvan bulunamadı.";
-        }
+        var (petId, error) = await FindPetAsync(userId, hayvanAdi, hayvanId, ct);
+        if (error != null) return error;
 
         string[] formats = ["yyyy-MM-dd HH:mm", "yyyy-MM-ddTHH:mm", "yyyy-MM-ddTHH:mm:ss"];
-        if (!DateTime.TryParseExact(tarihSaat?.Trim(), formats, CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsedStart))
-        {
-            return "Geçersiz tarih/saat biçimi. Lütfen 'YYYY-MM-DD HH:mm' biçiminde gönderin (örnek: 2026-12-15 11:00).";
-        }
+        if (!DateTime.TryParseExact(tarihSaat?.Trim(), formats, CultureInfo.InvariantCulture, DateTimeStyles.None, out var start))
+            return "Tarih/saat biçimi 'YYYY-MM-DD HH:mm' olmalıdır (örnek: 2027-04-12 11:00).";
 
-        var result = await _appointmentService.CreateAppointmentAsync(
-            new CreateAppointmentCommand(pet.Id, hizmetId, veterinerId, parsedStart, not),
-            userId,
-            isAdmin,
-            cancellationToken);
+        var result = await appointmentService.CreateAppointmentAsync(
+            new CreateAppointmentCommand(petId, hizmetId, veterinerId, start, not),
+            userId, user.IsInRole(RoleNames.Admin), ct);
 
         return JsonSerializer.Serialize(new
         {
@@ -189,15 +110,12 @@ public sealed class VeterinaryMcpTools
         }, JsonOptions);
     }
 
-    private ClaimsPrincipal RequireAuthenticatedPrincipal()
+    private async Task<(int Id, string? Error)> FindPetAsync(string userId, string name, int? id, CancellationToken ct)
     {
-        var principal = _httpContextAccessor.HttpContext?.User;
-        if (principal?.Identity?.IsAuthenticated != true ||
-            string.IsNullOrEmpty(principal.FindFirstValue(ClaimTypes.NameIdentifier)))
-        {
-            throw new UnauthorizedAccessException("MCP aracını çağırmak için geçerli bir kişisel erişim anahtarı (Bearer token) gereklidir.");
-        }
-
-        return principal;
+        var (pet, matches) = await petService.ResolveOwnerPetAsync(userId, name, id, ct);
+        if (pet != null) return (pet.Id, null);
+        if (matches.Count == 0) return (0, "Hesabınızda bu isimde bir hayvan bulunamadı.");
+        var list = string.Join(", ", matches.Select(p => $"id={p.Id} ({p.Name} - {p.Species}/{p.Breed})"));
+        return (0, $"Bu isimde birden fazla hayvan var: {list}. Lütfen hayvanId belirtin.");
     }
 }
